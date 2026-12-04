@@ -674,6 +674,136 @@ export const SwitchHandheldIcon: React.FC<IconProps> = ({ size = 34, ...props })
   </svg>
 )
 
+export const LanguageSymbolIcon: React.FC<IconProps> = ({ size = 64, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.1"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M4 6h9" />
+    <path d="M8.5 4v2" />
+    <path d="M11 6c-.5 3.5-2.6 6.4-5.5 8" />
+    <path d="M6.5 9.5c1.3 1.7 3 3.2 5 4.2" />
+    <path d="M13.5 19l3.5-9 3.5 9" />
+    <path d="M14.7 16.2h4.6" />
+  </svg>
+)
+
+export const SteamCircleIcon: React.FC<IconProps> = ({ size = 64, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z" />
+  </svg>
+)
+
+export const UsbPortIcon: React.FC<IconProps> = ({ size = 64, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M12 2L9.5 6h1.6v8.2l-3.6-2.4V9.8c.7-.3 1.2-1 1.2-1.8 0-1.1-.9-2-2-2s-2 .9-2 2c0 .8.5 1.5 1.2 1.8v2.6c0 .5.3 1 .7 1.3l4.5 3v1.6c-1 .3-1.8 1.2-1.8 2.4 0 1.4 1.1 2.5 2.5 2.5s2.5-1.1 2.5-2.5c0-1.1-.7-2-1.8-2.4V15l4.4-2.7c.5-.3.8-.8.8-1.4V8.8h.8V5.2h-3.6v3.6h1v1.8l-3.2 2V6h1.6L12 2z" />
+  </svg>
+)
+
+export const GamepadOutlineIcon: React.FC<IconProps> = ({ size = 64, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M6.5 6h11a4.5 4.5 0 0 1 4.44 5.23l-.7 4.4A3 3 0 0 1 18.28 18a2.8 2.8 0 0 1-2.36-1.3l-.92-1.45a1.5 1.5 0 0 0-1.26-.7h-3.48a1.5 1.5 0 0 0-1.26.7l-.92 1.45A2.8 2.8 0 0 1 5.72 18a3 3 0 0 1-2.96-2.37l-.7-4.4A4.5 4.5 0 0 1 6.5 6Z" />
+    <path d="M6.5 10.5h3" />
+    <path d="M8 9v3" />
+    <circle cx="15.5" cy="9.5" r=".6" fill="currentColor" stroke="none" />
+    <circle cx="17.5" cy="11" r=".6" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="12.5" r=".6" fill="currentColor" stroke="none" />
+    <circle cx="13.5" cy="11" r=".6" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+export const RefreshArrowsIcon: React.FC<IconProps> = ({ size = 64, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.3"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16" />
+    <path d="M16 16h5v5" />
+  </svg>
+)
+
+export const StorefrontIcon: React.FC<IconProps> = ({ size = 34, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <path d="M3 9l1.5-5h15L21 9" />
+    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+    <path d="M5 11.5V20h14v-8.5" />
+    <path d="M9.5 20v-5.5h5V20" />
+  </svg>
+)
+
+export const OmniconsoleIcon: React.FC<IconProps> = ({ size = 34, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 32 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <ellipse cx="10.5" cy="12" rx="6.5" ry="7.5" />
+    <path d="M25.5 6.8a6.8 7.5 0 1 0 0 10.4" />
+    <path d="M13.5 5.2c1.5 1.8 1.5 11.8 0 13.6" />
+  </svg>
+)
+
 
 
 

@@ -13,15 +13,20 @@ import {
   EditIcon,
   FolderIcon,
   DesktopIcon,
-  UpdateIcon,
   CheckIcon,
   HomeIcon,
   DownloadIcon,
   ExtensionIcon,
   HelpIcon,
-  GlobeIcon,
   SwitchGearIcon,
-  SwitchHandheldIcon
+  SwitchHandheldIcon,
+  LanguageSymbolIcon,
+  SteamCircleIcon,
+  UsbPortIcon,
+  GamepadOutlineIcon,
+  RefreshArrowsIcon,
+  StorefrontIcon,
+  OmniconsoleIcon
 } from './components/Icons'
 
 import { translations, Language, t as tInterp } from './translations'
@@ -53,7 +58,6 @@ const TrophiesView = lazy(() => import('./components/TrophiesView'))
 
 
 import steamLogo from './assets/tiendas/steamLogo.png'
-import steamIcon from './assets/tiendas/steamIcon.png'
 import epicLogo from './assets/tiendas/EpicLogo.png'
 import gogLogo from './assets/tiendas/gogLogo.png'
 import steamBanner from './assets/tiendas/steamBanner.png'
@@ -460,14 +464,6 @@ function ChevronRightIcon({ size = 20 }: { size?: number }): React.JSX.Element {
   )
 }
 
-function ChevronDownIcon({ size = 20 }: { size?: number }): React.JSX.Element {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  )
-}
-
 function MoreIcon({ size = 20 }: { size?: number }): React.JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -577,6 +573,9 @@ function App(): React.JSX.Element {
 
   // Settings modal state
   const [settingsTab, setSettingsTab] = useState<'inicio' | 'personalizacion' | 'ayuda' | 'bootvideo'>('inicio')
+  const [settingsSubModal, setSettingsSubModal] = useState<'language' | 'steamUnlink' | 'port' | 'store' | null>(null)
+  const settingsLastTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const prevSettingsSubModalRef = useRef<'language' | 'steamUnlink' | 'port' | 'store' | null>(null)
   const [language, setLanguage] = useState<Language>(() => {
     try {
       return (localStorage.getItem('gbl-language') as Language) || 'en'
@@ -1707,6 +1706,44 @@ function App(): React.JSX.Element {
       }
     }
   }, [modal, settingsTab, wallpaperImages, backgroundImage])
+
+  useEffect(() => {
+    if (modal !== 'settings') {
+      setSettingsSubModal(null)
+      prevSettingsSubModalRef.current = null
+      return
+    }
+    if (!settingsSubModal) {
+      const prevSub = prevSettingsSubModalRef.current
+      prevSettingsSubModalRef.current = null
+      if (prevSub) {
+        requestAnimationFrame(() => {
+          if (settingsLastTriggerRef.current?.isConnected) {
+            settingsLastTriggerRef.current.focus({ preventScroll: true })
+          }
+        })
+      } else {
+        requestAnimationFrame(() => {
+          const active = document.activeElement as HTMLElement | null
+          if (!active || !active.closest('.switch-settings-view')) {
+            document
+              .querySelector<HTMLButtonElement>(`[data-settings-nav="${settingsTab}"]`)
+              ?.focus({ preventScroll: true })
+          }
+        })
+      }
+      return
+    }
+    prevSettingsSubModalRef.current = settingsSubModal
+    requestAnimationFrame(() => {
+      const modalEl = document.querySelector<HTMLElement>('.switch-submodal')
+      if (!modalEl) return
+      const target =
+        modalEl.querySelector<HTMLElement>('[data-submodal-autofocus="true"]') ||
+        modalEl.querySelector<HTMLElement>('button:not(:disabled)')
+      target?.focus({ preventScroll: true })
+    })
+  }, [modal, settingsSubModal, settingsTab])
 
 
 
@@ -3290,6 +3327,46 @@ function App(): React.JSX.Element {
       }
 
       if (modal !== null) {
+        if (modal === 'settings' && settingsSubModal !== null) {
+          if (e.key === 'Escape' || e.key === 'BrowserBack') {
+            e.preventDefault()
+            playClose()
+            setSettingsSubModal(null)
+            return
+          }
+          const submodalEl = document.querySelector<HTMLElement>('.switch-submodal')
+          if (submodalEl) {
+            const focusables = Array.from(
+              submodalEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+            ).filter((el) => el.offsetParent !== null)
+            const activeEl = document.activeElement as HTMLButtonElement | null
+            const idx = activeEl ? focusables.indexOf(activeEl) : -1
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+              e.preventDefault()
+              if (focusables.length > 0) {
+                const nextIdx = idx === -1 ? 0 : (idx + 1) % focusables.length
+                playMove()
+                focusables[nextIdx]?.focus({ preventScroll: true })
+              }
+              return
+            }
+            if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+              e.preventDefault()
+              if (focusables.length > 0) {
+                const prevIdx = idx === -1 ? 0 : (idx - 1 + focusables.length) % focusables.length
+                playMove()
+                focusables[prevIdx]?.focus({ preventScroll: true })
+              }
+              return
+            }
+            if (e.key === 'Enter' && !e.isTrusted && activeEl && submodalEl.contains(activeEl)) {
+              e.preventDefault()
+              activeEl.click()
+              return
+            }
+          }
+          return
+        }
         if (modal === 'settings' && (e.key === 'Escape' || e.key === 'BrowserBack')) {
           e.preventDefault()
           playClose()
@@ -3311,6 +3388,25 @@ function App(): React.JSX.Element {
           const isTextInput = targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement
           const inContent = !!targetEl?.closest('.switch-settings-content')
 
+          if (e.key === 'Enter' && !e.isTrusted) {
+            if (!inContent) {
+              const firstContentControl = document.querySelector<HTMLElement>(
+                '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
+              )
+              if (firstContentControl) {
+                e.preventDefault()
+                playEnter()
+                firstContentControl.focus({ preventScroll: true })
+              }
+              return
+            }
+            if (targetEl instanceof HTMLButtonElement) {
+              e.preventDefault()
+              targetEl.click()
+              return
+            }
+          }
+
           if (e.key === 'ArrowRight' && !inContent) {
             const firstContentControl = document.querySelector<HTMLElement>(
               '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
@@ -3321,6 +3417,68 @@ function App(): React.JSX.Element {
               firstContentControl.focus({ preventScroll: true })
             }
             return
+          }
+
+          // Navegación 2D en las tarjetas minimalistas de Inicio
+          if (inContent && settingsTab === 'inicio') {
+            const shortcutsCards = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('.switch-shortcuts-grid button:not(:disabled)')
+            )
+            const otrosCards = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('.switch-otros-grid button:not(:disabled)')
+            )
+            const shortcutIdx = targetEl ? shortcutsCards.indexOf(targetEl as HTMLButtonElement) : -1
+            const otroIdx = targetEl ? otrosCards.indexOf(targetEl as HTMLButtonElement) : -1
+
+            if (shortcutIdx !== -1 || otroIdx !== -1) {
+              if (e.key === 'ArrowRight') {
+                e.preventDefault()
+                if (shortcutIdx !== -1 && shortcutIdx < shortcutsCards.length - 1) {
+                  playMove()
+                  shortcutsCards[shortcutIdx + 1]?.focus({ preventScroll: true })
+                } else if (otroIdx !== -1 && otroIdx < otrosCards.length - 1) {
+                  playMove()
+                  otrosCards[otroIdx + 1]?.focus({ preventScroll: true })
+                }
+                return
+              }
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault()
+                if (shortcutIdx > 0) {
+                  playMove()
+                  shortcutsCards[shortcutIdx - 1]?.focus({ preventScroll: true })
+                } else if (otroIdx > 0) {
+                  playMove()
+                  otrosCards[otroIdx - 1]?.focus({ preventScroll: true })
+                } else {
+                  playMove()
+                  document
+                    .querySelector<HTMLButtonElement>(`[data-settings-nav="${settingsTab}"]`)
+                    ?.focus({ preventScroll: true })
+                }
+                return
+              }
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                if (shortcutIdx !== -1 && otrosCards.length > 0) {
+                  const targetOtro = otrosCards[Math.min(shortcutIdx, otrosCards.length - 1)]
+                  playMove()
+                  targetOtro?.focus({ preventScroll: true })
+                  targetOtro?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                }
+                return
+              }
+              if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                if (otroIdx !== -1 && shortcutsCards.length > 0) {
+                  const targetShortcut = shortcutsCards[Math.min(otroIdx, shortcutsCards.length - 1)]
+                  playMove()
+                  targetShortcut?.focus({ preventScroll: true })
+                  targetShortcut?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                }
+                return
+              }
+            }
           }
 
           if (e.key === 'ArrowLeft' && inContent && !isTextInput) {
@@ -3833,7 +3991,7 @@ function App(): React.JSX.Element {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [libraryView, games, librarySelectedGame, selectedGameId, sidebarOpen, sidebarIndex, modal, showHelperModal, pendingQuickApp, showDownloadsModal, nativeView, activeEmbeddedView, activeExtension, visibleGames, handleLaunchGame, openLibraryView, openAddGameModal, handleOpenSpecs, openExtension, sidebarExtensions, isWallpaperMode, wallpaperImages.length, handleChooseWallpaperAsHome, detailGameId, detailFocus, detailScreenshots.length, detailGame, detailAchievements.length, achievementsView, librarySource, currentLibraryItems, selectedSteamAppId, steamLibrary, contextMenu.visible, downloadContextMenu.visible, selectedFriend, sortedSteamFriends, isHomeFocused, isHomeCardFocused, enterHomeIdle, quickAppFocusIndex, quickAppSlots, homeCardMode, bottomCardIndex, stores, currentStoreIndex, handleOpenStore, handleLaunchQuickApp, handleAddQuickApp, multimediaFocus, continueWatchingIndex, heroSlides.length, multimediaCards.length, openEditGameModal, resetSgdbState, bootVideoPreview, settingsTab, friendsDrawerOpen])
+  }, [libraryView, games, librarySelectedGame, selectedGameId, sidebarOpen, sidebarIndex, modal, showHelperModal, pendingQuickApp, showDownloadsModal, nativeView, activeEmbeddedView, activeExtension, visibleGames, handleLaunchGame, openLibraryView, openAddGameModal, handleOpenSpecs, openExtension, sidebarExtensions, isWallpaperMode, wallpaperImages.length, handleChooseWallpaperAsHome, detailGameId, detailFocus, detailScreenshots.length, detailGame, detailAchievements.length, achievementsView, librarySource, currentLibraryItems, selectedSteamAppId, steamLibrary, contextMenu.visible, downloadContextMenu.visible, selectedFriend, sortedSteamFriends, isHomeFocused, isHomeCardFocused, enterHomeIdle, quickAppFocusIndex, quickAppSlots, homeCardMode, bottomCardIndex, stores, currentStoreIndex, handleOpenStore, handleLaunchQuickApp, handleAddQuickApp, multimediaFocus, continueWatchingIndex, heroSlides.length, multimediaCards.length, openEditGameModal, resetSgdbState, bootVideoPreview, settingsTab, settingsSubModal, friendsDrawerOpen])
 
   // ── Detail view handlers (con sonidos) ──
   const handleCloseDetail = useCallback(() => {
@@ -6401,163 +6559,106 @@ function App(): React.JSX.Element {
                       <p className="switch-settings-section-subtitle">{t.shortcutsSubtitle}</p>
                     </div>
 
-                    <div className="switch-settings-list">
-                      {/* Language */}
-                      <div className="switch-settings-row">
-                        <div className="switch-settings-row-left">
-                          <span className="switch-settings-row-icon">
-                            <GlobeIcon size={18} />
-                          </span>
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">{t.languageTitle}</span>
-                            <span className="switch-settings-row-desc">{t.languageDesc}</span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          <div className="switch-settings-select-wrap">
-                            <select
-                              className="switch-settings-select"
-                              value={language}
-                              onChange={(e) => handleLanguageChange(e.target.value as Language)}
-                            >
-                              <option value="es">{t.spanish}</option>
-                              <option value="en">{t.english}</option>
-                            </select>
-                            <ChevronDownIcon size={14} />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Steam Link */}
-                      <div className="switch-settings-row">
-                        <div className="switch-settings-row-left">
-                          <span className="switch-settings-row-icon">
-                            <img src={steamIcon} alt="steam" style={{ width: 18, height: 18, objectFit: 'contain' }} />
-                          </span>
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">
-                              {steamAccount.linked
-                                ? (steamAccount.accountName && !steamAccount.accountName.toLowerCase().startsWith('steam 76561') && !/^\d{17}$/.test(steamAccount.accountName)
-                                  ? steamAccount.accountName
-                                  : 'Steam')
-                                : t.linkSteam}
-                            </span>
-                            <span className="switch-settings-row-desc">
-                              {steamAccount.linked
-                                ? `${t.steamLinked}: ${steamAccount.accountName || steamAccount.steamId}`
-                                : t.createSteamShortcut}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          {steamAccount.linked ? (
-                            <div className="switch-settings-inline-actions">
-                              <span className="switch-settings-status-ok">
-                                <CheckIcon size={14} />
-                                <span>{t.connected}</span>
-                              </span>
-                              <button
-                                type="button"
-                                className="switch-settings-action-pill danger"
-                                onClick={handleSteamUnlink}
-                              >
-                                {t.unlink}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="switch-settings-action-pill"
-                              onClick={handleSteamOpenIdLink}
-                            >
-                              {t.linkSteam}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Check Updates */}
+                    <div className="switch-shortcuts-grid">
+                      {/* 1. Language */}
                       <button
                         type="button"
-                        className={`switch-settings-row switch-settings-row-btn ${isCheckingUpdate ? 'loading' : ''} ${updateLink ? 'has-update' : ''}`}
-                        onClick={updateLink ? () => window.api.openExternal(updateLink) : handleCheckForUpdates}
-                        disabled={isCheckingUpdate}
+                        className="switch-shortcut-card"
+                        aria-label={t.languageTitle}
+                        onClick={(e) => {
+                          settingsLastTriggerRef.current = e.currentTarget
+                          playEnter()
+                          setSettingsSubModal('language')
+                        }}
                       >
-                        <div className="switch-settings-row-left">
-                          <span className="switch-settings-row-icon">
-                            <UpdateIcon size={18} className={isCheckingUpdate ? 'spin-icon' : ''} />
-                          </span>
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">
-                              {isCheckingUpdate ? t.checkingUpdates : updateLink ? t.downloadUpdate : t.checkUpdates}
-                            </span>
-                            <span className="switch-settings-row-desc">
-                              {updateMessage ? updateMessage : t.checkNewVersions}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          <span className="switch-settings-row-value">
-                            {updateLink ? t.downloadUpdate : `v${appVersion}`}
-                          </span>
-                          <span className="switch-settings-row-chevron">
-                            <ChevronRightIcon size={16} />
-                          </span>
-                        </div>
+                        <LanguageSymbolIcon size={76} className="switch-shortcut-icon" />
                       </button>
 
-                      {/* Backend Port */}
-                      <div className="switch-settings-row">
-                        <div className="switch-settings-row-left">
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">{t.backendPort}</span>
-                            <span className="switch-settings-row-desc">{t.backendPortDesc}</span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          <div className="switch-settings-inline-actions">
-                            <div className="switch-settings-select-wrap">
-                              <select
-                                className="switch-settings-select"
-                                value={pendingPort}
-                                onChange={(e) => {
-                                  setPendingPort(Number(e.target.value))
-                                  setPortError(null)
-                                }}
-                              >
-                                {Array.from({ length: 10 }, (_, i) => 3000 + i).map((p) => (
-                                  <option key={p} value={p}>{p}</option>
-                                ))}
-                              </select>
-                              <ChevronDownIcon size={14} />
-                            </div>
-                            <button
-                              type="button"
-                              className={`switch-settings-action-pill ${pendingPort !== backendPort ? 'primary' : ''}`}
-                              disabled={pendingPort === backendPort}
-                              onClick={async () => {
-                                setPortError(null)
-                                setShowPortChangeModal(true)
-                                setModal(null)
-                                const result = await window.api?.setBackendPort?.(pendingPort)
-                                if (result?.success) {
-                                  setBackendPort(pendingPort)
-                                  try { localStorage.setItem('gbl-backend-port', String(pendingPort)) } catch { }
-                                  setTimeout(() => setShowPortChangeModal(false), 2000)
-                                } else if (result?.error === 'port_in_use') {
-                                  setShowPortChangeModal(false)
-                                  setPortError(t.portInUse)
-                                }
-                              }}
-                            >
-                              {t.apply}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                      {portError && (
-                        <div className="switch-settings-port-error">{portError}</div>
-                      )}
+                      {/* 2. Steam */}
+                      <button
+                        type="button"
+                        className="switch-shortcut-card switch-shortcut-card-steam"
+                        aria-label={t.linkSteam}
+                        onClick={(e) => {
+                          if (steamAccount.linked) {
+                            settingsLastTriggerRef.current = e.currentTarget
+                            playEnter()
+                            setSettingsSubModal('steamUnlink')
+                          } else {
+                            playEnter()
+                            handleSteamOpenIdLink()
+                          }
+                        }}
+                      >
+                        <SteamCircleIcon size={72} className="switch-shortcut-icon" />
+                        <span
+                          className={`switch-shortcut-status ${steamAccount.linked ? 'linked' : 'unlinked'}`}
+                        >
+                          <span className="switch-shortcut-status-dot" />
+                          <span>
+                            {steamAccount.linked ? t.steamLinkedStatus : t.steamUnlinkedStatus}
+                          </span>
+                        </span>
+                      </button>
+
+                      {/* 3. USB / Backend Port */}
+                      <button
+                        type="button"
+                        className="switch-shortcut-card"
+                        aria-label={t.backendPort}
+                        onClick={(e) => {
+                          settingsLastTriggerRef.current = e.currentTarget
+                          setPendingPort(backendPort)
+                          setPortError(null)
+                          playEnter()
+                          setSettingsSubModal('port')
+                        }}
+                      >
+                        <UsbPortIcon size={74} className="switch-shortcut-icon" />
+                      </button>
+
+                      {/* 4. Controller (placeholder for now) */}
+                      <button
+                        type="button"
+                        className="switch-shortcut-card"
+                        aria-label="Controller"
+                        onClick={() => {}}
+                      >
+                        <GamepadOutlineIcon size={78} className="switch-shortcut-icon" />
+                      </button>
+
+                      {/* 5. Updates */}
+                      <button
+                        type="button"
+                        className={`switch-shortcut-card ${isCheckingUpdate ? 'is-checking' : ''} ${updateLink ? 'has-update' : ''}`}
+                        aria-label={t.checkUpdates}
+                        aria-disabled={isCheckingUpdate}
+                        onClick={() => {
+                          if (isCheckingUpdate) return
+                          playEnter()
+                          if (updateLink) {
+                            window.api.openExternal(updateLink)
+                          } else {
+                            handleCheckForUpdates()
+                          }
+                        }}
+                      >
+                        <RefreshArrowsIcon
+                          size={72}
+                          className={`switch-shortcut-icon ${isCheckingUpdate ? 'spin-icon' : ''}`}
+                        />
+                        {(isCheckingUpdate || updateMessage || updateLink) && (
+                          <span className="switch-shortcut-status switch-shortcut-status-always">
+                            <span>
+                              {isCheckingUpdate
+                                ? t.checkingUpdates
+                                : updateLink
+                                  ? t.downloadUpdate
+                                  : updateMessage}
+                            </span>
+                          </span>
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -6568,61 +6669,54 @@ function App(): React.JSX.Element {
                       <p className="switch-settings-section-subtitle">{t.otherSubtitle}</p>
                     </div>
 
-                    <div className="switch-settings-list">
-                      <div className="switch-settings-row">
-                        <div className="switch-settings-row-left">
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">{t.defaultStore}</span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          <div className="switch-settings-select-wrap">
-                            <select
-                              className="switch-settings-select"
-                              value={defaultStore}
-                              onChange={(e) => {
-                                const val = e.target.value
-                                setDefaultStore(val)
-                                try { localStorage.setItem(DEFAULT_STORE_STORAGE_KEY, val) } catch { }
-                              }}
-                            >
-                              <option value="steam">Steam</option>
-                              <option value="epic">Epic Games</option>
-                              <option value="gog">GOG</option>
-                            </select>
-                            <ChevronDownIcon size={14} />
-                          </div>
-                        </div>
-                      </div>
+                    <div className="switch-otros-grid">
+                      <button
+                        type="button"
+                        className="switch-other-card"
+                        onClick={(e) => {
+                          settingsLastTriggerRef.current = e.currentTarget
+                          playEnter()
+                          setSettingsSubModal('store')
+                        }}
+                      >
+                        <span className="switch-other-card-icon">
+                          <StorefrontIcon size={34} />
+                        </span>
+                        <span className="switch-other-card-text">
+                          <span className="switch-other-card-title">preferred</span>
+                          <span className="switch-other-card-sub">
+                            store ·{' '}
+                            {defaultStore === 'epic'
+                              ? 'Epic Games'
+                              : defaultStore === 'gog'
+                                ? 'GOG'
+                                : 'Steam'}
+                          </span>
+                        </span>
+                      </button>
 
-                      <div className="switch-settings-row">
-                        <div className="switch-settings-row-left">
-                          <div className="switch-settings-row-text">
-                            <span className="switch-settings-row-label">{t.omniconsoleTitle}</span>
-                            <span className="switch-settings-row-desc">{t.omniconsoleDesc}</span>
-                          </div>
-                        </div>
-                        <div className="switch-settings-row-right">
-                          <button
-                            type="button"
-                            className={`switch-settings-toggle ${omniconsole ? 'active' : ''}`}
-                            role="switch"
-                            aria-checked={omniconsole}
-                            onClick={() => {
-                              const next = !omniconsole
-                              setOmniconsole(next)
-                              try { localStorage.setItem(OMNICONSOLE_STORAGE_KEY, String(next)) } catch { }
-                            }}
-                          >
-                            <span className="switch-settings-toggle-label">
-                              {omniconsole ? 'ON' : 'OFF'}
-                            </span>
-                            <span className="settings-toggle-track">
-                              <span className="settings-toggle-thumb" />
-                            </span>
-                          </button>
-                        </div>
-                      </div>
+                      <button
+                        type="button"
+                        className={`switch-other-card ${omniconsole ? 'active' : ''}`}
+                        role="switch"
+                        aria-checked={omniconsole}
+                        onClick={() => {
+                          playEnter()
+                          const next = !omniconsole
+                          setOmniconsole(next)
+                          try { localStorage.setItem(OMNICONSOLE_STORAGE_KEY, String(next)) } catch { }
+                        }}
+                      >
+                        <span className="switch-other-card-icon">
+                          <OmniconsoleIcon size={36} />
+                        </span>
+                        <span className="switch-other-card-text">
+                          <span className="switch-other-card-title">omniconsole</span>
+                          <span className="switch-other-card-sub">
+                            {omniconsole ? 'on' : 'off'}
+                          </span>
+                        </span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -7018,6 +7112,219 @@ function App(): React.JSX.Element {
               </button>
             </div>
           </footer>
+
+          {/* ── Settings Home Sub-Modals ── */}
+          {settingsSubModal && (
+            <div
+              className="switch-submodal-overlay"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) {
+                  playClose()
+                  setSettingsSubModal(null)
+                }
+              }}
+            >
+              <div className="switch-submodal" role="dialog" aria-modal="true">
+                {settingsSubModal === 'language' && (
+                  <>
+                    <div className="switch-submodal-header">
+                      <LanguageSymbolIcon size={24} />
+                      <h3 className="switch-submodal-title">{t.selectLanguage}</h3>
+                    </div>
+                    <div className="switch-submodal-options">
+                      {(['es', 'en'] as Language[]).map((langOption) => {
+                        const isSelected = language === langOption
+                        return (
+                          <button
+                            key={langOption}
+                            type="button"
+                            data-submodal-autofocus={isSelected ? 'true' : undefined}
+                            className={`switch-submodal-option ${isSelected ? 'selected' : ''}`}
+                            onClick={() => {
+                              playEnter()
+                              handleLanguageChange(langOption)
+                              setSettingsSubModal(null)
+                            }}
+                          >
+                            <span>{langOption === 'es' ? t.spanish : t.english}</span>
+                            {isSelected && <CheckIcon size={16} />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="switch-submodal-actions">
+                      <button
+                        type="button"
+                        className="switch-submodal-btn"
+                        onClick={() => {
+                          playClose()
+                          setSettingsSubModal(null)
+                        }}
+                      >
+                        {t.btnCancel}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {settingsSubModal === 'steamUnlink' && (
+                  <>
+                    <div className="switch-submodal-header">
+                      <SteamCircleIcon size={24} />
+                      <h3 className="switch-submodal-title">{t.unlinkSteamTitle}</h3>
+                    </div>
+                    <p className="switch-submodal-desc">
+                      {t.unlinkSteamConfirm}
+                      {steamAccount.accountName ? (
+                        <span className="switch-submodal-account">{steamAccount.accountName}</span>
+                      ) : null}
+                    </p>
+                    <div className="switch-submodal-actions">
+                      <button
+                        type="button"
+                        data-submodal-autofocus="true"
+                        className="switch-submodal-btn"
+                        onClick={() => {
+                          playClose()
+                          setSettingsSubModal(null)
+                        }}
+                      >
+                        {t.btnCancel}
+                      </button>
+                      <button
+                        type="button"
+                        className="switch-submodal-btn danger"
+                        onClick={async () => {
+                          playEnter()
+                          await handleSteamUnlink()
+                          setSettingsSubModal(null)
+                        }}
+                      >
+                        {t.unlink}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {settingsSubModal === 'port' && (
+                  <>
+                    <div className="switch-submodal-header">
+                      <UsbPortIcon size={24} />
+                      <h3 className="switch-submodal-title">
+                        {t.backendPort} {backendPort}
+                      </h3>
+                    </div>
+                    <p className="switch-submodal-desc">{t.backendPortDesc}</p>
+                    <div className="switch-submodal-port-grid">
+                      {Array.from({ length: 10 }, (_, i) => 3000 + i).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          data-submodal-autofocus={pendingPort === p ? 'true' : undefined}
+                          className={`switch-submodal-port-btn ${pendingPort === p ? 'selected' : ''}`}
+                          onClick={() => {
+                            playMove()
+                            setPendingPort(p)
+                            setPortError(null)
+                          }}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    {portError && (
+                      <div className="switch-settings-port-error" style={{ padding: 0 }}>
+                        {portError}
+                      </div>
+                    )}
+                    <div className="switch-submodal-actions">
+                      <button
+                        type="button"
+                        className="switch-submodal-btn"
+                        onClick={() => {
+                          playClose()
+                          setSettingsSubModal(null)
+                        }}
+                      >
+                        {t.btnCancel}
+                      </button>
+                      <button
+                        type="button"
+                        className="switch-submodal-btn primary"
+                        disabled={pendingPort === backendPort}
+                        onClick={async () => {
+                          setPortError(null)
+                          setSettingsSubModal(null)
+                          setShowPortChangeModal(true)
+                          setModal(null)
+                          const result = await window.api?.setBackendPort?.(pendingPort)
+                          if (result?.success) {
+                            setBackendPort(pendingPort)
+                            try { localStorage.setItem('gbl-backend-port', String(pendingPort)) } catch { }
+                            setTimeout(() => setShowPortChangeModal(false), 2000)
+                          } else if (result?.error === 'port_in_use') {
+                            setShowPortChangeModal(false)
+                            setModal('settings')
+                            setSettingsSubModal('port')
+                            setPortError(t.portInUse)
+                          }
+                        }}
+                      >
+                        {t.apply}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {settingsSubModal === 'store' && (
+                  <>
+                    <div className="switch-submodal-header">
+                      <StorefrontIcon size={24} />
+                      <h3 className="switch-submodal-title">{t.selectStore}</h3>
+                    </div>
+                    <div className="switch-submodal-options">
+                      {[
+                        { id: 'steam', label: 'Steam' },
+                        { id: 'epic', label: 'Epic Games' },
+                        { id: 'gog', label: 'GOG' }
+                      ].map((storeOption) => {
+                        const isSelected = defaultStore === storeOption.id
+                        return (
+                          <button
+                            key={storeOption.id}
+                            type="button"
+                            data-submodal-autofocus={isSelected ? 'true' : undefined}
+                            className={`switch-submodal-option ${isSelected ? 'selected' : ''}`}
+                            onClick={() => {
+                              playEnter()
+                              setDefaultStore(storeOption.id)
+                              try { localStorage.setItem(DEFAULT_STORE_STORAGE_KEY, storeOption.id) } catch { }
+                              setSettingsSubModal(null)
+                            }}
+                          >
+                            <span>{storeOption.label}</span>
+                            {isSelected && <CheckIcon size={16} />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="switch-submodal-actions">
+                      <button
+                        type="button"
+                        className="switch-submodal-btn"
+                        onClick={() => {
+                          playClose()
+                          setSettingsSubModal(null)
+                        }}
+                      >
+                        {t.btnCancel}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

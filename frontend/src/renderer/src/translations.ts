@@ -216,6 +216,11 @@ export interface TranslationSchema {
   english: string
   linkSteam: string
   steamLinked: string
+  steamLinkedStatus: string
+  steamUnlinkedStatus: string
+  unlinkSteamTitle: string
+  unlinkSteamConfirm: string
+  selectStore: string
   createSteamShortcut: string
   createHomeMenu: string
   optionsToStart: string
@@ -534,6 +539,11 @@ export const translations: Record<Language, TranslationSchema> = {
     english: 'English',
     linkSteam: 'Vincular Steam',
     steamLinked: 'Cuenta conectada',
+    steamLinkedStatus: 'Vinculado',
+    steamUnlinkedStatus: 'No vinculado',
+    unlinkSteamTitle: 'Desvincular Steam',
+    unlinkSteamConfirm: '¿Deseas desvincular tu cuenta de Steam?',
+    selectStore: 'Tienda preferida',
     createSteamShortcut: 'Crear atajo de Steam',
     createHomeMenu: 'Crear atajo en el menú de inicio',
     optionsToStart: 'Opciones para iniciar',
@@ -827,6 +837,11 @@ export const translations: Record<Language, TranslationSchema> = {
     english: 'English',
     linkSteam: 'Link Steam',
     steamLinked: 'Account connected',
+    steamLinkedStatus: 'Linked',
+    steamUnlinkedStatus: 'Not linked',
+    unlinkSteamTitle: 'Unlink Steam',
+    unlinkSteamConfirm: 'Do you want to unlink your Steam account?',
+    selectStore: 'Preferred store',
     createSteamShortcut: 'Create Steam shortcut',
     createHomeMenu: 'Create home menu',
     optionsToStart: 'Options to start',
