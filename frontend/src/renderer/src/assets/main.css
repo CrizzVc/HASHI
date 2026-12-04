@@ -2627,7 +2627,7 @@
   border-color: #ff4d5a;
   color: #ffffff;
   transform: translateY(-2px);
-  box-shadow: 0 10px 26px rgba(255, 70, 79, 0.34);
+  /* box-shadow: 0 10px 26px rgba(255, 70, 79, 0.34); */
 }
 
 .switch-shortcut-card:disabled {
@@ -2729,7 +2729,6 @@
   border-color: #ff4d5a;
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(255, 70, 79, 0.3);
 }
 
 .switch-other-card-icon {
