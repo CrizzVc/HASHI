@@ -620,6 +620,61 @@ export const GlobeIcon: React.FC<IconProps> = ({ size = 24, ...props }) => (
   </svg>
 )
 
+export const SwitchGearIcon: React.FC<IconProps> = ({ size = 26, ...props }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    {/* Nintendo Switch System Settings sun-gear icon */}
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 1.2L13.3 4.35C14.12 4.49 14.9 4.81 15.58 5.27L18.73 4.17L19.83 5.27L18.73 8.42C19.19 9.1 19.51 9.88 19.65 10.7L22.8 12L19.65 13.3C19.51 14.12 19.19 14.9 18.73 15.58L19.83 18.73L18.73 19.83L15.58 18.73C14.9 19.19 14.12 19.51 13.3 19.65L12 22.8L10.7 19.65C9.88 19.51 9.1 19.19 8.42 18.73L5.27 19.83L4.17 18.73L5.27 15.58C4.81 14.9 4.49 14.12 4.35 13.3L1.2 12L4.35 10.7C4.49 9.88 4.81 9.1 5.27 8.42L4.17 5.27L5.27 4.17L8.42 5.27C9.1 4.81 9.88 4.49 10.7 4.35L12 1.2ZM12 7.5C9.51 7.5 7.5 9.51 7.5 12C7.5 14.49 9.51 16.5 12 16.5C14.49 16.5 16.5 14.49 16.5 12C16.5 9.51 14.49 7.5 12 7.5Z"
+    />
+  </svg>
+)
+
+export const SwitchHandheldIcon: React.FC<IconProps> = ({ size = 34, ...props }) => (
+  <svg
+    width={size}
+    height={Math.round((Number(size) || 34) * 0.54)}
+    viewBox="0 0 46 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    {...props}
+  >
+    <defs>
+      <mask id="switch-handheld-cutout">
+        <rect width="46" height="24" fill="white" />
+        {/* Left stick & d-pad cutouts */}
+        <circle cx="5.5" cy="7.5" r="1.35" fill="black" />
+        <circle cx="5.5" cy="12.2" r="0.7" fill="black" />
+        <circle cx="4.1" cy="13.6" r="0.7" fill="black" />
+        <circle cx="6.9" cy="13.6" r="0.7" fill="black" />
+        <circle cx="5.5" cy="15" r="0.7" fill="black" />
+        {/* Screen interior cutout */}
+        <rect x="12.5" y="4" width="21" height="16" rx="0.5" fill="black" />
+        {/* Right buttons & stick cutouts */}
+        <circle cx="40.5" cy="6.8" r="0.7" fill="black" />
+        <circle cx="39.1" cy="8.2" r="0.7" fill="black" />
+        <circle cx="41.9" cy="8.2" r="0.7" fill="black" />
+        <circle cx="40.5" cy="9.6" r="0.7" fill="black" />
+        <circle cx="40.5" cy="14.2" r="1.35" fill="black" />
+      </mask>
+    </defs>
+    <g mask="url(#switch-handheld-cutout)" fill="currentColor">
+      <path d="M7.5 2H9.5V22H7.5C4.186 22 1.5 19.314 1.5 16V8C1.5 4.686 4.186 2 7.5 2Z" />
+      <rect x="10.5" y="2" width="25" height="20" rx="1" />
+      <path d="M36.5 2H38.5C41.814 2 44.5 4.686 44.5 8V16C44.5 19.314 41.814 22 38.5 22H36.5V2Z" />
+    </g>
+  </svg>
+)
+
+
 
 
 

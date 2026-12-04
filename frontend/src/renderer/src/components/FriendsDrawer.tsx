@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import '../assets/qam-friends.css'
+
 import {
   Bell,
   Users,
-  Settings,
+  Image as ImageIcon,
   Zap,
   Music,
   HelpCircle,
@@ -37,7 +38,7 @@ interface FriendsDrawerProps {
   isOpen: boolean
   onClose: () => void
   friends: SteamFriend[]
-  onOpenSettings?: () => void
+  onOpenWallpaper?: () => void
   onOpenSpecs?: () => void
   onOpenHelp?: () => void
   notificationsCount?: number
@@ -117,7 +118,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
   isOpen,
   onClose,
   friends,
-  onOpenSettings,
+  onOpenWallpaper,
   onOpenSpecs,
   onOpenHelp,
   notificationsCount = 0,
@@ -207,8 +208,8 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
       action: () => { playEnter?.() }
     },
     {
-      id: 'settings',
-      action: () => { playEnter?.(); onClose(); onOpenSettings?.() }
+      id: 'wallpaper',
+      action: () => { playEnter?.(); onClose(); onOpenWallpaper?.() }
     },
     {
       id: 'specs',
@@ -222,7 +223,7 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
       id: 'help',
       action: () => { playEnter?.(); onClose(); onOpenHelp?.() }
     }
-  ], [playEnter, onClose, onOpenSettings, onOpenSpecs, onOpenHelp])
+  ], [playEnter, onClose, onOpenWallpaper, onOpenSpecs, onOpenHelp])
 
   const handlePrevTab = (): void => {
     playMove?.()
@@ -583,17 +584,17 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
             <Users size={22} />
           </button>
 
-          {/* Settings */}
+          {/* Wallpaper */}
           <button
             className={`qam-rail-item${focusZone === 'rail' && railFocusIndex === 2 ? ' focused' : ''}`}
-            title={language === 'es' ? 'Ajustes' : 'Settings'}
+            title={language === 'es' ? 'Fondos de pantalla' : 'Wallpapers'}
             onClick={() => {
               playEnter?.()
               onClose()
-              onOpenSettings?.()
+              onOpenWallpaper?.()
             }}
           >
-            <Settings size={22} />
+            <ImageIcon size={22} />
           </button>
 
           {/* Performance / Specs */}
@@ -903,17 +904,15 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
                               <div className="qam-avatar-placeholder">?</div>
                             )}
                             <span
-                              className={`qam-status-bar ${
-                                isOnline ? (isPlaying ? 'playing' : 'online') : 'offline'
-                              }`}
+                              className={`qam-status-bar ${isOnline ? (isPlaying ? 'playing' : 'online') : 'offline'
+                                }`}
                             />
                           </div>
                           <div className="qam-friend-details">
                             <span className="qam-friend-name">{friend.personaname}</span>
                             <span
-                              className={`qam-friend-status ${
-                                isOnline ? (isPlaying ? 'playing' : 'online') : 'offline'
-                              }`}
+                              className={`qam-friend-status ${isOnline ? (isPlaying ? 'playing' : 'online') : 'offline'
+                                }`}
                             >
                               {isOnline
                                 ? friend.gameextrainfo || (language === 'es' ? 'Conectado' : 'Online')
@@ -976,8 +975,8 @@ export const FriendsDrawer: React.FC<FriendsDrawerProps> = ({
 
         // Drum-roll geometry
         const ITEM_H = 48   // px — must match CSS height
-        const GAP    = 8    // px — must match CSS gap
-        const SLOT   = ITEM_H + GAP  // 56px per slot
+        const GAP = 8    // px — must match CSS gap
+        const SLOT = ITEM_H + GAP  // 56px per slot
         // Strip offset: focused item always lands in the middle of the 3-slot viewport (slot index 1)
         // viewport height = 3 * ITEM_H + 2 * GAP = 160px; middle slot starts at ITEM_H + GAP = 56px
         const stripOffset = -(actionFocusIndex * SLOT) + SLOT

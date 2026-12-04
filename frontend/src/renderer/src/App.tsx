@@ -15,12 +15,13 @@ import {
   DesktopIcon,
   UpdateIcon,
   CheckIcon,
-  PaletteIcon,
   HomeIcon,
   DownloadIcon,
   ExtensionIcon,
   HelpIcon,
-  GlobeIcon
+  GlobeIcon,
+  SwitchGearIcon,
+  SwitchHandheldIcon
 } from './components/Icons'
 
 import { translations, Language, t as tInterp } from './translations'
@@ -3303,13 +3304,55 @@ function App(): React.JSX.Element {
           setModal(null)
           return
         }
-        // ── Ajustes: navegar entre pestañas con las flechas ──
+        // ── Ajustes: navegación estilo Switch con flechas/mando ──
         if (modal === 'settings') {
-          // No robar las flechas a los <select> (cambian de opción con ellas)
-          if (e.target instanceof HTMLSelectElement) return
-          const settingsTabs = ['inicio', 'personalizacion', 'ayuda', 'bootvideo'] as const
+          const targetEl = e.target as HTMLElement | null
+          if (targetEl instanceof HTMLSelectElement) return
+          const isTextInput = targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement
+          const inContent = !!targetEl?.closest('.switch-settings-content')
+
+          if (e.key === 'ArrowRight' && !inContent) {
+            const firstContentControl = document.querySelector<HTMLElement>(
+              '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
+            )
+            if (firstContentControl) {
+              e.preventDefault()
+              playMove()
+              firstContentControl.focus({ preventScroll: true })
+            }
+            return
+          }
+
+          if (e.key === 'ArrowLeft' && inContent && !isTextInput) {
+            e.preventDefault()
+            playMove()
+            document
+              .querySelector<HTMLButtonElement>(`[data-settings-nav="${settingsTab}"]`)
+              ?.focus({ preventScroll: true })
+            return
+          }
+
           const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
           if (step !== 0) {
+            if (inContent) {
+              if (isTextInput) return
+              const focusables = Array.from(
+                document.querySelectorAll<HTMLElement>(
+                  '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
+                )
+              ).filter((el) => el.offsetParent !== null)
+              const idx = targetEl ? focusables.indexOf(targetEl) : -1
+              if (focusables.length > 0 && idx !== -1) {
+                e.preventDefault()
+                const nextIdx = (idx + step + focusables.length) % focusables.length
+                playMove()
+                focusables[nextIdx]?.focus({ preventScroll: true })
+                focusables[nextIdx]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+              }
+              return
+            }
+
+            const settingsTabs = ['inicio', 'personalizacion', 'ayuda', 'bootvideo'] as const
             e.preventDefault()
             const currentIndex = Math.max(0, settingsTabs.indexOf(settingsTab))
             const nextIndex = (currentIndex + step + settingsTabs.length) % settingsTabs.length
@@ -4713,7 +4756,7 @@ function App(): React.JSX.Element {
           isOpen={friendsDrawerOpen}
           onClose={() => setFriendsDrawerOpen(false)}
           friends={sortedSteamFriends}
-          onOpenSettings={() => setModal('settings')}
+          onOpenWallpaper={() => { void handleWallpaperButton() }}
           onOpenSpecs={() => handleOpenSpecs()}
           onOpenHelp={() => setShowHelperModal(true)}
           notificationsCount={notifications.length}
@@ -6249,75 +6292,64 @@ function App(): React.JSX.Element {
 
 
 
-      {/* ── Settings View ── */}
+      {/* ── Settings View (Switch System Settings Style) ── */}
       {modal === 'settings' && (
-        <div className="settings-view">
-          <div className="settings-view-shell">
-            {/* Left Sidebar */}
-            <aside className="settings-sidebar">
-              <div className="settings-sidebar-header">
-                <div className="settings-sidebar-header-bg" />
-                <div className="settings-sidebar-header-overlay" />
-                <button
-                  type="button"
-                  className="settings-back-button"
-                  onClick={() => {
-                    playClose()
-                    setModal(null)
-                  }}
-                >
-                  <ChevronLeftIcon size={16} />
-                  <span>{t.btnBack}</span>
-                </button>
-                <h2 className="settings-sidebar-title">{t.settings}</h2>
-              </div>
+        <div className="settings-view switch-settings-view">
+          {/* Top Header */}
+          <header className="switch-settings-header">
+            <div className="switch-settings-header-title-wrap">
+              <SwitchGearIcon size={28} className="switch-settings-header-icon" />
+              <h2 className="switch-settings-header-title">{t.settings}</h2>
+            </div>
+          </header>
 
-              <nav className="settings-sidebar-nav">
+          {/* Main 2-column body */}
+          <div className="switch-settings-body">
+            {/* Left Sidebar */}
+            <aside className="switch-settings-sidebar">
+              <nav className="switch-settings-nav" aria-label={t.settings}>
                 <button
                   type="button"
                   data-settings-nav="inicio"
-                  className={`settings-nav-item ${settingsTab === 'inicio' ? 'active' : ''}`}
+                  className={`switch-settings-nav-item ${settingsTab === 'inicio' ? 'active' : ''}`}
                   onClick={() => setSettingsTab('inicio')}
                 >
-                  <HomeIcon size={18} className="settings-nav-icon" />
                   <span>{t.tabHome}</span>
                 </button>
                 <button
                   type="button"
                   data-settings-nav="personalizacion"
-                  className={`settings-nav-item ${settingsTab === 'personalizacion' ? 'active' : ''}`}
+                  className={`switch-settings-nav-item ${settingsTab === 'personalizacion' ? 'active' : ''}`}
                   onClick={() => setSettingsTab('personalizacion')}
                 >
-                  <PaletteIcon size={18} className="settings-nav-icon" />
                   <span>{t.tabCustomization}</span>
                 </button>
+                <div className="switch-settings-nav-divider" />
                 <button
                   type="button"
                   data-settings-nav="ayuda"
-                  className={`settings-nav-item ${settingsTab === 'ayuda' ? 'active' : ''}`}
+                  className={`switch-settings-nav-item ${settingsTab === 'ayuda' ? 'active' : ''}`}
                   onClick={() => setSettingsTab('ayuda')}
                 >
-                  <HelpIcon size={18} className="settings-nav-icon" />
                   <span>{t.tabHelp}</span>
                 </button>
                 <button
                   type="button"
                   data-settings-nav="bootvideo"
-                  className={`settings-nav-item ${settingsTab === 'bootvideo' ? 'active' : ''}`}
+                  className={`switch-settings-nav-item ${settingsTab === 'bootvideo' ? 'active' : ''}`}
                   onClick={() => setSettingsTab('bootvideo')}
                 >
-                  <PlayIcon size={18} className="settings-nav-icon" />
                   <span>{t.tabBootVideo}</span>
                 </button>
               </nav>
             </aside>
 
             {/* Right Content Area */}
-            <main className="settings-content-area">
+            <main className="switch-settings-content">
               {settingsTab === 'inicio' && (
-                <div className="settings-tab-panel">
-                  {/* Top program info row */}
-                  <div className="settings-hero-card">
+                <div className="switch-settings-panel">
+                  {/* Top program info block */}
+                  <div className="switch-settings-hero-card">
                     <div
                       className={`settings-app-logo-wrap${logoIsRed ? ' settings-app-logo-red' : ''}`}
                       ref={logoWrapRef}
@@ -6362,179 +6394,244 @@ function App(): React.JSX.Element {
                     </div>
                   </div>
 
-                  {/* Action row (3 options) */}
-                  <div className="settings-section">
-                    <h3 className="settings-section-title">{t.shortcutsTitle}</h3>
-                    <p className="settings-section-subtitle">{t.shortcutsSubtitle}</p>
+                  {/* Section 1: Shortcuts & System */}
+                  <div className="switch-settings-section">
+                    <div className="switch-settings-section-head">
+                      <h3 className="switch-settings-section-title">{t.shortcutsTitle}</h3>
+                      <p className="switch-settings-section-subtitle">{t.shortcutsSubtitle}</p>
+                    </div>
 
-                    <div className="settings-actions-row">
-                      {/* Option 1: Select de Idiomas (El recuadro completo es el select) */}
-                      <div className="settings-action-btn settings-action-select-card">
-                        <div className="settings-action-icon-wrap">
-                          <GlobeIcon size={20} />
-                        </div>
-                        <div className="settings-action-text-col">
-                          <span className="settings-action-title">{t.languageTitle}</span>
-                          <span className="settings-action-desc">
-                            {language === 'es' ? t.spanish : t.english}
+                    <div className="switch-settings-list">
+                      {/* Language */}
+                      <div className="switch-settings-row">
+                        <div className="switch-settings-row-left">
+                          <span className="switch-settings-row-icon">
+                            <GlobeIcon size={18} />
                           </span>
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">{t.languageTitle}</span>
+                            <span className="switch-settings-row-desc">{t.languageDesc}</span>
+                          </div>
                         </div>
-                        <span style={{ color: 'rgba(255, 255, 255, 0.45)', marginLeft: 'auto', flexShrink: 0 }}>
-                          <ChevronDownIcon size={14} />
-                        </span>
-                        <select
-                          className="settings-action-select-overlay"
-                          value={language}
-                          onChange={(e) => handleLanguageChange(e.target.value as Language)}
-                        >
-                          <option value="es">{t.spanish}</option>
-                          <option value="en">{t.english}</option>
-                        </select>
+                        <div className="switch-settings-row-right">
+                          <div className="switch-settings-select-wrap">
+                            <select
+                              className="switch-settings-select"
+                              value={language}
+                              onChange={(e) => handleLanguageChange(e.target.value as Language)}
+                            >
+                              <option value="es">{t.spanish}</option>
+                              <option value="en">{t.english}</option>
+                            </select>
+                            <ChevronDownIcon size={14} />
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Option 2: Steam Link */}
-                      <button
-                        type="button"
-                        className={`settings-action-btn ${steamAccount.linked ? 'active' : ''}`}
-                        onClick={handleSteamOpenIdLink}
-                      >
-                        <div className="settings-action-icon-wrap">
-                          <img src={steamIcon} alt="steam" style={{ width: '100%', height: '100%' }} />
-                        </div>
-                        <div className="settings-action-text-col">
-                          <span className="settings-action-title">
-                            {steamAccount.linked
-                              ? (steamAccount.accountName && !steamAccount.accountName.toLowerCase().startsWith('steam 76561') && !/^\d{17}$/.test(steamAccount.accountName)
-                                ? steamAccount.accountName
-                                : 'Steam')
-                              : t.linkSteam}
+                      {/* Steam Link */}
+                      <div className="switch-settings-row">
+                        <div className="switch-settings-row-left">
+                          <span className="switch-settings-row-icon">
+                            <img src={steamIcon} alt="steam" style={{ width: 18, height: 18, objectFit: 'contain' }} />
                           </span>
-                          <span className="settings-action-desc">
-                            {steamAccount.linked ? t.steamLinked : t.createSteamShortcut}
-                          </span>
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">
+                              {steamAccount.linked
+                                ? (steamAccount.accountName && !steamAccount.accountName.toLowerCase().startsWith('steam 76561') && !/^\d{17}$/.test(steamAccount.accountName)
+                                  ? steamAccount.accountName
+                                  : 'Steam')
+                                : t.linkSteam}
+                            </span>
+                            <span className="switch-settings-row-desc">
+                              {steamAccount.linked
+                                ? `${t.steamLinked}: ${steamAccount.accountName || steamAccount.steamId}`
+                                : t.createSteamShortcut}
+                            </span>
+                          </div>
                         </div>
-                        {steamAccount.linked && <CheckIcon size={16} className="settings-action-check" />}
-                      </button>
+                        <div className="switch-settings-row-right">
+                          {steamAccount.linked ? (
+                            <div className="switch-settings-inline-actions">
+                              <span className="switch-settings-status-ok">
+                                <CheckIcon size={14} />
+                                <span>{t.connected}</span>
+                              </span>
+                              <button
+                                type="button"
+                                className="switch-settings-action-pill danger"
+                                onClick={handleSteamUnlink}
+                              >
+                                {t.unlink}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="switch-settings-action-pill"
+                              onClick={handleSteamOpenIdLink}
+                            >
+                              {t.linkSteam}
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
-                      {/* Option 3: Search Update */}
+                      {/* Check Updates */}
                       <button
                         type="button"
-                        className={`settings-action-btn ${isCheckingUpdate ? 'loading' : ''} ${updateLink ? 'has-update' : ''}`}
+                        className={`switch-settings-row switch-settings-row-btn ${isCheckingUpdate ? 'loading' : ''} ${updateLink ? 'has-update' : ''}`}
                         onClick={updateLink ? () => window.api.openExternal(updateLink) : handleCheckForUpdates}
                         disabled={isCheckingUpdate}
                       >
-                        <div className="settings-action-icon-wrap">
-                          <UpdateIcon size={20} className={isCheckingUpdate ? 'spin-icon' : ''} />
-                        </div>
-                        <div className="settings-action-text-col">
-                          <span className="settings-action-title">
-                            {isCheckingUpdate ? t.checkingUpdates : updateLink ? t.downloadUpdate : t.checkUpdates}
+                        <div className="switch-settings-row-left">
+                          <span className="switch-settings-row-icon">
+                            <UpdateIcon size={18} className={isCheckingUpdate ? 'spin-icon' : ''} />
                           </span>
-                          <span className="settings-action-desc">
-                            {updateMessage ? updateMessage : t.checkNewVersions}
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">
+                              {isCheckingUpdate ? t.checkingUpdates : updateLink ? t.downloadUpdate : t.checkUpdates}
+                            </span>
+                            <span className="switch-settings-row-desc">
+                              {updateMessage ? updateMessage : t.checkNewVersions}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="switch-settings-row-right">
+                          <span className="switch-settings-row-value">
+                            {updateLink ? t.downloadUpdate : `v${appVersion}`}
+                          </span>
+                          <span className="switch-settings-row-chevron">
+                            <ChevronRightIcon size={16} />
                           </span>
                         </div>
                       </button>
-                    </div>
 
-                    {steamAccount.linked && (
-                      <div className="settings-steam-account-bar">
-                        <span>{t.steamLinked}: <strong>{steamAccount.accountName || steamAccount.steamId}</strong></span>
-                        <button type="button" className="settings-btn-link danger" onClick={handleSteamUnlink}>
-                          {t.unlink}
-                        </button>
+                      {/* Backend Port */}
+                      <div className="switch-settings-row">
+                        <div className="switch-settings-row-left">
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">{t.backendPort}</span>
+                            <span className="switch-settings-row-desc">{t.backendPortDesc}</span>
+                          </div>
+                        </div>
+                        <div className="switch-settings-row-right">
+                          <div className="switch-settings-inline-actions">
+                            <div className="switch-settings-select-wrap">
+                              <select
+                                className="switch-settings-select"
+                                value={pendingPort}
+                                onChange={(e) => {
+                                  setPendingPort(Number(e.target.value))
+                                  setPortError(null)
+                                }}
+                              >
+                                {Array.from({ length: 10 }, (_, i) => 3000 + i).map((p) => (
+                                  <option key={p} value={p}>{p}</option>
+                                ))}
+                              </select>
+                              <ChevronDownIcon size={14} />
+                            </div>
+                            <button
+                              type="button"
+                              className={`switch-settings-action-pill ${pendingPort !== backendPort ? 'primary' : ''}`}
+                              disabled={pendingPort === backendPort}
+                              onClick={async () => {
+                                setPortError(null)
+                                setShowPortChangeModal(true)
+                                setModal(null)
+                                const result = await window.api?.setBackendPort?.(pendingPort)
+                                if (result?.success) {
+                                  setBackendPort(pendingPort)
+                                  try { localStorage.setItem('gbl-backend-port', String(pendingPort)) } catch { }
+                                  setTimeout(() => setShowPortChangeModal(false), 2000)
+                                } else if (result?.error === 'port_in_use') {
+                                  setShowPortChangeModal(false)
+                                  setPortError(t.portInUse)
+                                }
+                              }}
+                            >
+                              {t.apply}
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                    )}
-
-                    <div className="settings-other-row">
-                      <span className="settings-other-label">{t.backendPort}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <select
-                          className="settings-other-select"
-                          value={pendingPort}
-                          onChange={(e) => {
-                            setPendingPort(Number(e.target.value))
-                            setPortError(null)
-                          }}
-                        >
-                          {Array.from({ length: 10 }, (_, i) => 3000 + i).map((p) => (
-                            <option key={p} value={p}>{p}</option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className={`settings-port-apply-btn ${pendingPort !== backendPort ? 'active' : ''}`}
-                          disabled={pendingPort === backendPort}
-                          onClick={async () => {
-                            setPortError(null)
-                            setShowPortChangeModal(true)
-                            setModal(null)
-                            const result = await window.api?.setBackendPort?.(pendingPort)
-                            if (result?.success) {
-                              setBackendPort(pendingPort)
-                              try { localStorage.setItem('gbl-backend-port', String(pendingPort)) } catch { }
-                              setTimeout(() => setShowPortChangeModal(false), 2000)
-                            } else if (result?.error === 'port_in_use') {
-                              setShowPortChangeModal(false)
-                              setPortError(t.portInUse)
-                            }
-                          }}
-                        >
-                          {t.apply}
-                        </button>
-                      </div>
+                      {portError && (
+                        <div className="switch-settings-port-error">{portError}</div>
+                      )}
                     </div>
-                    {portError && (
-                      <div className="settings-port-error">{portError}</div>
-                    )}
                   </div>
 
-                  <div className="settings-section">
-                    <h3 className="settings-section-title">{t.otherTitle}</h3>
-                    <p className="settings-section-subtitle">{t.otherSubtitle}</p>
-
-                    <div className="settings-other-row">
-                      <span className="settings-other-label">{t.defaultStore}</span>
-                      <select
-                        className="settings-other-select"
-                        value={defaultStore}
-                        onChange={(e) => {
-                          const val = e.target.value
-                          setDefaultStore(val)
-                          try { localStorage.setItem(DEFAULT_STORE_STORAGE_KEY, val) } catch { }
-                        }}
-                      >
-                        <option value="steam">Steam</option>
-                        <option value="epic">Epic Games</option>
-                        <option value="gog">GOG</option>
-                      </select>
+                  {/* Section 2: Other */}
+                  <div className="switch-settings-section">
+                    <div className="switch-settings-section-head">
+                      <h3 className="switch-settings-section-title">{t.otherTitle}</h3>
+                      <p className="switch-settings-section-subtitle">{t.otherSubtitle}</p>
                     </div>
 
-                    <div className="settings-other-row">
-                      <span className="settings-other-label">{t.omniconsoleTitle}</span>
-                      <button
-                        type="button"
-                        className={`settings-toggle-btn ${omniconsole ? 'active' : ''}`}
-                        onClick={() => {
-                          const next = !omniconsole
-                          setOmniconsole(next)
-                          try { localStorage.setItem(OMNICONSOLE_STORAGE_KEY, String(next)) } catch { }
-                        }}
-                      >
-                        <span className="settings-toggle-track">
-                          <span className="settings-toggle-thumb" />
-                        </span>
-                      </button>
+                    <div className="switch-settings-list">
+                      <div className="switch-settings-row">
+                        <div className="switch-settings-row-left">
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">{t.defaultStore}</span>
+                          </div>
+                        </div>
+                        <div className="switch-settings-row-right">
+                          <div className="switch-settings-select-wrap">
+                            <select
+                              className="switch-settings-select"
+                              value={defaultStore}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setDefaultStore(val)
+                                try { localStorage.setItem(DEFAULT_STORE_STORAGE_KEY, val) } catch { }
+                              }}
+                            >
+                              <option value="steam">Steam</option>
+                              <option value="epic">Epic Games</option>
+                              <option value="gog">GOG</option>
+                            </select>
+                            <ChevronDownIcon size={14} />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="switch-settings-row">
+                        <div className="switch-settings-row-left">
+                          <div className="switch-settings-row-text">
+                            <span className="switch-settings-row-label">{t.omniconsoleTitle}</span>
+                            <span className="switch-settings-row-desc">{t.omniconsoleDesc}</span>
+                          </div>
+                        </div>
+                        <div className="switch-settings-row-right">
+                          <button
+                            type="button"
+                            className={`switch-settings-toggle ${omniconsole ? 'active' : ''}`}
+                            role="switch"
+                            aria-checked={omniconsole}
+                            onClick={() => {
+                              const next = !omniconsole
+                              setOmniconsole(next)
+                              try { localStorage.setItem(OMNICONSOLE_STORAGE_KEY, String(next)) } catch { }
+                            }}
+                          >
+                            <span className="switch-settings-toggle-label">
+                              {omniconsole ? 'ON' : 'OFF'}
+                            </span>
+                            <span className="settings-toggle-track">
+                              <span className="settings-toggle-thumb" />
+                            </span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <p className="settings-section-subtitle" style={{ marginTop: '-0.5rem' }}>{t.omniconsoleDesc}</p>
                   </div>
                 </div>
               )}
 
               {settingsTab === 'personalizacion' && (
-                <div className="settings-tab-panel">
-                  {/* Current Background Preview - Flush to top & sides */}
-                  <div className="settings-wallpaper-hero-preview">
+                <div className="switch-settings-panel">
+                  {/* Current Background Preview */}
+                  <div className="switch-settings-wallpaper-preview">
                     <img
                       src={backgroundImage || defaultHomeBackground}
                       alt="Fondo actual"
@@ -6542,12 +6639,16 @@ function App(): React.JSX.Element {
                     />
                     <div className="settings-wallpaper-hero-overlay">
                       <div className="settings-wallpaper-hero-info">
-                        {/* cualquier cosita */}
+                        <span className="settings-wallpaper-badge">
+                          {backgroundImage && backgroundImage !== defaultHomeBackground
+                            ? t.customBackground
+                            : t.defaultBackground}
+                        </span>
                       </div>
                       <div className="settings-wallpaper-hero-actions">
                         <button
                           type="button"
-                          className="btn-secondary settings-mini-btn"
+                          className="switch-settings-action-pill"
                           onClick={handleSelectBackground}
                         >
                           <ImageIcon size={14} /> {t.changeBackground}
@@ -6555,7 +6656,7 @@ function App(): React.JSX.Element {
                         {backgroundImage && (
                           <button
                             type="button"
-                            className="btn-danger settings-mini-btn"
+                            className="switch-settings-action-pill danger"
                             onClick={handleClearBackground}
                           >
                             {t.restoreBackground}
@@ -6563,7 +6664,7 @@ function App(): React.JSX.Element {
                         )}
                         <button
                           type="button"
-                          className="btn-secondary settings-mini-btn"
+                          className="switch-settings-action-pill"
                           onClick={handleOpenWallpaperFolderPicker}
                         >
                           <FolderIcon size={14} /> {t.chooseFolder}
@@ -6582,10 +6683,10 @@ function App(): React.JSX.Element {
                     )
 
                     return (
-                      <div className="settings-folder-wallpapers-section">
+                      <div className="switch-settings-section">
                         <div className="settings-folder-wallpapers-header">
                           <div className="settings-folder-header-left">
-                            <span className="settings-folder-wallpapers-title">{t.folderBackgrounds}</span>
+                            <span className="switch-settings-section-title">{t.folderBackgrounds}</span>
                             {wallpaperImages && wallpaperImages.length > 0 && (
                               <span className="settings-wallpaper-count-badge">
                                 {wallpaperImages.length} {wallpaperImages.length === 1 ? t.backgroundCountSingular : t.backgroundCountPlural}
@@ -6665,8 +6766,8 @@ function App(): React.JSX.Element {
                   })()}
 
                   {/* Profile section */}
-                  <div className="settings-section">
-                    <h3 className="settings-section-title">{t.profileTitle}</h3>
+                  <div className="switch-settings-section">
+                    <h3 className="switch-settings-section-title" style={{ marginBottom: 12 }}>{t.profileTitle}</h3>
                     <div className="settings-profile-row">
                       <div
                         className="settings-profile-avatar"
@@ -6686,7 +6787,7 @@ function App(): React.JSX.Element {
                       <div className="settings-profile-fields">
                         <label className="form-label">{t.username}</label>
                         <input
-                          className="form-input"
+                          className="form-input switch-settings-input"
                           placeholder="Nombre de usuario"
                           value={profileName}
                           onChange={(e) => setProfileName(e.target.value)}
@@ -6707,60 +6808,54 @@ function App(): React.JSX.Element {
               )}
 
               {settingsTab === 'ayuda' && (
-                <div className="settings-tab-panel">
-                  <div className="settings-section">
-                    <h3 className="settings-section-title">{t.helpTitle}</h3>
-                    <p className="settings-section-subtitle">
-                      {t.helpSubtitle}
-                    </p>
+                <div className="switch-settings-panel">
+                  <div className="switch-settings-help-intro">
+                    <h3 className="switch-settings-section-title">{t.helpTitle}</h3>
+                    <p className="switch-settings-help-lead">{t.helpSubtitle}</p>
+                  </div>
 
-                    <div className="settings-helpers-grid">
-                      <div
-                        className="settings-helper-card"
-                        onClick={() => {
-                          setShowHelperModal(true)
-                        }}
-                      >
-                        <div className="settings-helper-card-header">
-                          <span className="settings-helper-badge">Tutorial</span>
-                          <span className="settings-helper-tag">HASHI v{appVersion}</span>
-                        </div>
-                        <div className="settings-helper-card-body">
-                          <h4 className="settings-helper-title">{t.welcomeTutorial}</h4>
-                          <p className="settings-helper-desc">
-                            {t.welcomeDescription}
-                          </p>
-                        </div>
-                        <div className="settings-helper-card-footer">
-                          <button
-                            type="button"
-                            className="btn-primary settings-mini-btn"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setShowHelperModal(true)
-                            }}
-                          >
-                            {t.viewTutorial}
-                          </button>
+                  <div className="switch-settings-support-card">
+                    <img src={hashiLogo} alt="HASHI" className="switch-settings-support-logo" draggable={false} />
+                    <div className="switch-settings-support-url">HASHI v{appVersion}</div>
+                    <div className="switch-settings-support-sub">{t.welcomeTutorial}</div>
+                  </div>
+
+                  <div className="switch-settings-list">
+                    <button
+                      type="button"
+                      className="switch-settings-row switch-settings-row-btn"
+                      onClick={() => setShowHelperModal(true)}
+                    >
+                      <div className="switch-settings-row-left">
+                        <span className="switch-settings-row-icon">
+                          <HelpIcon size={18} />
+                        </span>
+                        <div className="switch-settings-row-text">
+                          <span className="switch-settings-row-label">{t.welcomeTutorial}</span>
+                          <span className="switch-settings-row-desc">{t.welcomeDescription}</span>
                         </div>
                       </div>
-                    </div>
+                      <div className="switch-settings-row-right">
+                        <span className="switch-settings-action-pill primary">{t.viewTutorial}</span>
+                      </div>
+                    </button>
                   </div>
                 </div>
               )}
+
               {settingsTab === 'bootvideo' && (
-                <div className="settings-tab-panel">
-                  <div className="settings-section">
+                <div className="switch-settings-panel">
+                  <div className="switch-settings-section" style={{ borderTop: 'none', paddingTop: 0 }}>
                     {/* Header: title + subtitle + delete on the left, active video preview on the right */}
                     <div className="boot-video-header">
                       <div className="boot-video-header-text">
-                        <h3 className="settings-section-title">{t.bootVideoTitle}</h3>
-                        <p className="settings-section-subtitle">{t.bootVideoSubtitle}</p>
+                        <h3 className="switch-settings-section-title">{t.bootVideoTitle}</h3>
+                        <p className="switch-settings-section-subtitle">{t.bootVideoSubtitle}</p>
                         {bootVideoPaths.boot && (
                           <div className="boot-video-active-actions">
                             <button
                               type="button"
-                              className="settings-mini-btn boot-video-delete-btn"
+                              className="switch-settings-action-pill"
                               onClick={async () => {
                                 const result = await window.api.deleteBootVideo('boot')
                                 if (result.success) setBootVideoPaths(prev => ({ ...prev, boot: null }))
@@ -6890,6 +6985,39 @@ function App(): React.JSX.Element {
               )}
             </main>
           </div>
+
+          {/* Bottom Footer Bar */}
+          <footer className="switch-settings-footer">
+            <div className="switch-settings-footer-left">
+              <SwitchHandheldIcon size={38} className="switch-settings-handheld-icon" />
+            </div>
+            <div className="switch-settings-footer-hints">
+              <button
+                type="button"
+                className="switch-settings-hint-btn"
+                onClick={() => {
+                  playClose()
+                  setModal(null)
+                }}
+              >
+                <span className="switch-btn-badge">B</span>
+                <span>{t.btnBack}</span>
+              </button>
+              <button
+                type="button"
+                className="switch-settings-hint-btn"
+                onClick={() => {
+                  const firstFocusable = document.querySelector<HTMLElement>(
+                    '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
+                  )
+                  firstFocusable?.focus({ preventScroll: true })
+                }}
+              >
+                <span className="switch-btn-badge">A</span>
+                <span>{language === 'es' ? 'Aceptar' : 'OK'}</span>
+              </button>
+            </div>
+          </footer>
         </div>
       )}
 
