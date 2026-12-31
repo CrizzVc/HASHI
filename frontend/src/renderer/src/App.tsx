@@ -88,7 +88,7 @@ import installIcon from './assets/images/install.png'
 import controllerImg from './assets/images/controller.png'
 import defaultHomeBackground from './assets/images/background-defauld.jpg'
 import appDefaultIcon from './assets/images/ICONO.png'
-import { useSystemMedia } from './hooks/useSystemMedia'
+import { useMediaTitle } from './hooks/useSystemMedia'
 import hashiLogo from '../src/assets/images/HASHI_LOGO_BLANCO.svg'
 import {
   playMove,
@@ -1268,7 +1268,6 @@ function App(): React.JSX.Element {
   const libraryGridRef = useRef<HTMLDivElement>(null)
   // Offset actual del grid (translateY en px, negativo = scrolleado hacia abajo)
   const libraryTranslateYRef = useRef<number>(0)
-  const wipeDirectionRef = useRef<1 | -1>(1)
   const previousHomeSelectedGameIdRef = useRef<string | null>(null)
   const detailFromLibraryRef = useRef(false)
   const lastNavTimeRef = useRef(0)
@@ -1490,8 +1489,7 @@ function App(): React.JSX.Element {
   }, [modal, detailGameId, libraryView, isHomeCardFocused])
 
   // ── Friends card: música actual para botón Fecha + estado del control ──
-  const { nowPlaying: friendsNowPlaying } = useSystemMedia(isGameRunning)
-  const friendsMusicTitle = friendsNowPlaying?.title?.trim() ? friendsNowPlaying.title : t.noMusic
+  const friendsMusicTitle = useMediaTitle(isGameRunning) || t.noMusic
   const [isControllerConnected, setIsControllerConnected] = useState(false)
 
   // ── Friend notifications: detect when friends start playing games ──
@@ -1697,9 +1695,9 @@ function App(): React.JSX.Element {
   }, [isHomeFocused])
 
   useEffect(() => {
-    if (modal === 'settings' && wallpaperImages.length > 0 && backgroundImage) {
+    if (modal === 'settings' && settingsTab === 'personalizacion' && wallpaperImages.length > 0 && backgroundImage) {
       const activeIdx = wallpaperImages.findIndex(
-        (item) => backgroundImage === item.dataUrl || backgroundImage?.includes(item.name)
+        (item) => backgroundImage === item.dataUrl || (!backgroundImage?.startsWith('data:') && backgroundImage?.includes(item.name))
       )
       if (activeIdx >= 0) {
         setSettingsWallpaperPage(Math.floor(activeIdx / 4))
@@ -2404,72 +2402,6 @@ function App(): React.JSX.Element {
       setRunningGameId(null)
     }
   }, [quickApps, saveQuickApps])
-
-  // ── Add game ──
-  const handleAddGame = useCallback(async () => {
-    if (!formName.trim()) return
-    const newGame: Game = {
-      id: generateId(),
-      name: formName.trim(),
-      exePath: formExePath.trim(),
-      iconDataUrl: formIconUrl,
-      playtimeMinutes: 0,
-      lastPlayed: null,
-      createdAt: new Date().toISOString(),
-      color: randomColor(),
-      steamGridId: null,
-      gridImageUrl: null,
-      heroImageUrl: null,
-      logoImageUrl: null
-    }
-
-    // Auto-fetch artwork
-    try {
-      const searchRes = await fetch(`${getBackendUrl()}/api/steamgrid/search?term=${encodeURIComponent(newGame.name)}`)
-      if (searchRes.ok) {
-        const searchData = await searchRes.json()
-        if (Array.isArray(searchData) && searchData.length > 0) {
-          const gameId = searchData[0].id
-          newGame.steamGridId = gameId
-
-          const [squareGridsRes, gridsRes, heroesRes, logosRes] = await Promise.all([
-            fetch(`${getBackendUrl()}/api/steamgrid/square_grids/${gameId}`),
-            fetch(`${getBackendUrl()}/api/steamgrid/grids/${gameId}`),
-            fetch(`${getBackendUrl()}/api/steamgrid/heroes/${gameId}`),
-            fetch(`${getBackendUrl()}/api/steamgrid/logos/${gameId}`)
-          ])
-
-          if (squareGridsRes.ok) {
-            const squareGrids = await squareGridsRes.json()
-            if (squareGrids && squareGrids.length > 0) newGame.gridImageUrl = squareGrids[0].url
-          }
-          if (!newGame.gridImageUrl && gridsRes.ok) {
-            const grids = await gridsRes.json()
-            if (grids && grids.length > 0) newGame.gridImageUrl = grids[0].url
-          }
-          if (heroesRes.ok) {
-            const heroes = await heroesRes.json()
-            if (heroes && heroes.length > 0) newGame.heroImageUrl = heroes[0].url
-          }
-          if (logosRes.ok) {
-            const logos = await logosRes.json()
-            if (logos && logos.length > 0) newGame.logoImageUrl = logos[0].url
-          }
-        }
-      }
-    } catch (err) {
-      console.error('Error auto-fetching artwork:', err)
-    }
-
-    setGames((prevGames) => {
-      const newGames = [...prevGames, newGame]
-      window.api.saveGames(newGames)
-      return newGames
-    })
-    setSelectedGameId(newGame.id)
-    setModal(null)
-    resetForm()
-  }, [formName, formExePath, formIconUrl])
 
   // ── Edit game ──
   const handleEditGame = useCallback(() => {
@@ -3957,7 +3889,6 @@ function App(): React.JSX.Element {
           if (currentIndex < gameIds.length - 1 && now - lastNavTimeRef.current > NAV_COOLDOWN) {
             lastNavTimeRef.current = now
             playMove()
-            wipeDirectionRef.current = 1
             setSelectedGameId(gameIds[currentIndex + 1])
           }
         } else if (e.key === 'ArrowLeft') {
@@ -3965,7 +3896,6 @@ function App(): React.JSX.Element {
           if (currentIndex > 0 && now - lastNavTimeRef.current > NAV_COOLDOWN) {
             lastNavTimeRef.current = now
             playMove()
-            wipeDirectionRef.current = -1
             setSelectedGameId(gameIds[currentIndex - 1])
           }
         } else if (e.key === 'ArrowDown') {
@@ -4213,80 +4143,42 @@ function App(): React.JSX.Element {
             backgroundRepeat: 'no-repeat'
           }
 
-  // Crossfade launcher-bg con wipe circular direccional (estilo PS5)
-  const [bgCurrStyle, setBgCurrStyle] = useState<React.CSSProperties>(bgStyle)
-  const [bgPrevStyle, setBgPrevStyle] = useState<React.CSSProperties | null>(null)
-  const bgKeyRef = useRef<string>('')
-  const wipeRafRef = useRef<number>(0)
-  const bgKey = wallpaperBg ? `wall:${selectedWallpaper?.path || wallpaperBg.slice(0, 80)}` : selectedGame?.heroImageUrl ? `hero:${selectedGame.heroImageUrl}` : backgroundImage ? `custom:${backgroundImage.slice(0, 80)}` : selectedGame ? `color:${selectedGame.color}` : 'default'
+  const homeCovered = libraryView || modal === 'settings'
+  const bgKey = wallpaperBg || selectedGame?.heroImageUrl || backgroundImage || selectedGame?.color || 'default'
+  const [background, setBackground] = useState({
+    key: bgKey,
+    revision: 0,
+    current: bgStyle as React.CSSProperties,
+    previous: null as React.CSSProperties | null
+  })
   useEffect(() => {
-    if (bgKeyRef.current === bgKey) {
-      setBgCurrStyle(bgStyle)
-      return undefined
+    if (homeCovered || background.key === bgKey) return
+    const swap = (): void => {
+      setBackground(prev => ({ key: bgKey, revision: prev.revision + 1, current: bgStyle, previous: prev.current }))
     }
-    const prev = bgCurrStyle
-    const next = bgStyle
-
-    if (isWallpaperMode) {
-      // En modo selector de fondos: cambio inmediato sin delay ni espera de Image()
-      bgKeyRef.current = bgKey
-      setBgPrevStyle({ ...prev, zIndex: 2, transition: 'opacity 0.22s ease-out', opacity: 0 })
-      setBgCurrStyle({ ...next, zIndex: 1, opacity: 1 })
-      const t = window.setTimeout(() => setBgPrevStyle(null), 240)
-      return (): void => window.clearTimeout(t)
-    }
-
-    const dir = wipeDirectionRef.current
     const heroUrl = selectedGame?.heroImageUrl
-    const buildMask = (originX: string, p: number): string =>
-      `radial-gradient(circle at ${originX} 50%, black ${p}%, transparent ${p + 100}%)`
-    const doSwap = (): void => {
-      const duration = 600
-      const ease = (t: number): number => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
-      const startTime = performance.now()
-      const originX = dir === 1 ? '0%' : '100%'
-      // Prev layer ON TOP: mask shrinks to reveal new layer underneath
-      setBgPrevStyle({ ...prev, zIndex: 2 })
-      // New layer UNDERNEATH: hidden by prev, revealed as prev mask shrinks
-      setBgCurrStyle({ ...next, zIndex: 1 })
-      bgKeyRef.current = bgKey
-      const animate = (now: number): void => {
-        const elapsed = now - startTime
-        const raw = Math.min(elapsed / duration, 1)
-        const fade = ease(raw)
-        // Prev layer progress: 1→0 (visible→hidden mask)
-        const prevP = Math.round((1 - fade) * 250 - 100)
-        const prevMask = buildMask(originX, prevP)
-        setBgPrevStyle(s => s ? {
-          ...s,
-          WebkitMaskImage: prevMask,
-          maskImage: prevMask,
-        } : s)
-        if (raw < 1) {
-          wipeRafRef.current = requestAnimationFrame(animate)
-        } else {
-          setBgPrevStyle(null)
-        }
-      }
-      cancelAnimationFrame(wipeRafRef.current)
-      wipeRafRef.current = requestAnimationFrame(animate)
+    if (isWallpaperMode || wallpaperBg || !heroUrl) {
+      swap()
+      return
     }
-    if (heroUrl) {
-      const img = new Image()
-      let done = false
-      const finish = (): void => { if (!done) { done = true; doSwap() } }
-      img.onload = finish
-      img.onerror = finish
-      img.src = heroUrl
-      if (img.complete) finish()
-      const fallback = window.setTimeout(finish, 800)
-      return (): void => { done = true; window.clearTimeout(fallback); cancelAnimationFrame(wipeRafRef.current) }
-    } else {
-      doSwap()
-      return undefined
+
+    const img = new Image()
+    const cleanup = (): void => {
+      window.clearTimeout(fallback)
+      img.onload = img.onerror = null
     }
+    const finish = (): void => {
+      cleanup()
+      swap()
+    }
+    const fallback = window.setTimeout(finish, 800)
+    img.onload = img.onerror = finish
+    img.src = heroUrl
+    if (img.complete) finish()
+    return cleanup
+    // bgKey identifica la imagen y evita reiniciar la carga en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bgKey])
+  }, [bgKey, homeCovered])
 
   // Biblioteca: hero con crossfade también.
   // Se aplica un debounce al URL del hero para evitar parpadeos al navegar
@@ -4399,14 +4291,20 @@ function App(): React.JSX.Element {
         </div>
       </div>
 
-      {/* Fondo con wipe direccional: prev se desvanece mientras la nueva hero se revela con radial-gradient */}
       <div className="launcher-bg-wrapper">
-        {bgPrevStyle && (
-          <div key="bg-prev" className="launcher-bg" style={bgPrevStyle} aria-hidden />
+        <div key="bg-curr" className="launcher-bg" style={background.current} />
+        {background.previous && (
+          <div
+            key={background.revision}
+            className="launcher-bg launcher-bg-outgoing"
+            style={{ ...background.previous, animationDuration: isWallpaperMode ? '220ms' : '350ms' }}
+            onAnimationEnd={() => setBackground(prev =>
+              prev.revision === background.revision ? { ...prev, previous: null } : prev
+            )}
+            aria-hidden
+          />
         )}
-        <div key="bg-curr" className="launcher-bg" style={bgCurrStyle} />
       </div>
-
 
       {/* ── Header ── */}
       <header className="header-bar">
@@ -6349,7 +6247,7 @@ function App(): React.JSX.Element {
                         >
                           <div className="library-item-art steam-library-art">
                             <img
-                              src={game.squareGridImageUrl || game.gridImageUrl || steamLibraryArtUrl(game.appid)}
+                              loading="lazy" decoding="async" src={game.squareGridImageUrl || game.gridImageUrl || steamLibraryArtUrl(game.appid)}
                               alt={game.name}
                               className={`library-item-cover ${game.installed ? 'installed' : 'not-installed'}`}
                               draggable={false}
@@ -6410,9 +6308,9 @@ function App(): React.JSX.Element {
                       >
                         <div className="library-item-art">
                           {game.squareGridImageUrl || game.gridImageUrl ? (
-                            <img src={game.squareGridImageUrl || game.gridImageUrl!} alt={game.name} className="library-item-cover" draggable={false} />
+                            <img loading="lazy" decoding="async" src={game.squareGridImageUrl || game.gridImageUrl!} alt={game.name} className="library-item-cover" draggable={false} />
                           ) : game.iconDataUrl ? (
-                            <img src={game.iconDataUrl} alt={game.name} className="library-item-icon" draggable={false} />
+                            <img loading="lazy" decoding="async" src={game.iconDataUrl} alt={game.name} className="library-item-icon" draggable={false} />
                           ) : (
                             <div className="game-card-placeholder" style={{ background: `linear-gradient(135deg, ${game.color}30, ${game.color}15)` }}>
                               {game.name.charAt(0).toUpperCase()}
@@ -6421,7 +6319,7 @@ function App(): React.JSX.Element {
                         </div>
                         <div className="library-item-info">
                           {game.logoImageUrl ? (
-                            <img src={game.logoImageUrl} alt={game.name} className="library-item-logo" draggable={false} />
+                            <img loading="lazy" decoding="async" src={game.logoImageUrl} alt={game.name} className="library-item-logo" draggable={false} />
                           ) : (
                             <span className="library-item-name">{game.name}</span>
                           )}
@@ -6825,7 +6723,7 @@ function App(): React.JSX.Element {
                         {wallpaperImages && wallpaperImages.length > 0 ? (
                           <div className="settings-wallpaper-cards-grid">
                             {paginatedWallpapers.map((item, idx) => {
-                              const isCurrent = backgroundImage === item.dataUrl || backgroundImage?.includes(item.name)
+                              const isCurrent = backgroundImage === item.dataUrl || (!backgroundImage?.startsWith('data:') && backgroundImage?.includes(item.name))
                               return (
                                 <button
                                   key={item.path || idx}
@@ -7014,7 +6912,7 @@ function App(): React.JSX.Element {
                           {bootVideoResults.map((video) => (
                             <div key={video.id} className="boot-video-card">
                               <div className="boot-video-thumb-wrapper">
-                                <img src={video.thumbnail} alt={video.title} className="boot-video-thumb" />
+                                <img loading="lazy" decoding="async" src={video.thumbnail} alt={video.title} className="boot-video-thumb" />
                                 {bootVideoDownloadState?.id === String(video.id) ? (
                                   <div className="boot-video-progress-overlay">
                                     <div className="boot-video-progress-info">

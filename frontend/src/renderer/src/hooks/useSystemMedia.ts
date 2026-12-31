@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import {
   fetchMediaSessions,
   pickNowPlayingSession,
@@ -6,12 +6,7 @@ import {
   SystemMediaSession
 } from '../services/systemMediaService'
 
-export function useSystemMedia(isGameRunning: boolean = false): { sessions: SystemMediaSession[]; nowPlaying: SystemMediaSession | null } {
-  const [sessions, setSessions] = useState<SystemMediaSession[]>([])
-  const [nowPlaying, setNowPlaying] = useState<SystemMediaSession | null>(null)
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const basePositionRef = useRef(0)
-  const lastSyncRef = useRef<number>(Date.now())
+function useMediaSessions(isGameRunning: boolean, onSessions: (list: SystemMediaSession[]) => void): void {
   const isGameRunningRef = useRef(isGameRunning)
 
   useEffect(() => {
@@ -22,13 +17,13 @@ export function useSystemMedia(isGameRunning: boolean = false): { sessions: Syst
     let mounted = true
     const refresh = (): void => {
       fetchMediaSessions().then((list) => {
-        if (mounted) setSessions(list)
+        if (mounted) onSessions(list)
       })
     }
 
     refresh()
     const unsubscribe = subscribeMediaSessions((list) => {
-      if (mounted) setSessions(list)
+      if (mounted) onSessions(list)
     })
 
     // Pausar sondeo si el juego está corriendo o si la ventana está minimizada/oculta
@@ -50,7 +45,28 @@ export function useSystemMedia(isGameRunning: boolean = false): { sessions: Syst
       clearInterval(poll)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
+  }, [onSessions])
+}
+
+// La tarjeta de amigos solo necesita el título, sin el reloj de reproducción.
+export function useMediaTitle(isGameRunning: boolean): string {
+  const [title, setTitle] = useState('')
+  const updateTitle = useCallback((list: SystemMediaSession[]) => {
+    setTitle(pickNowPlayingSession(list)?.title.trim() || '')
   }, [])
+  useMediaSessions(isGameRunning, updateTitle)
+  return title
+}
+
+export function useSystemMedia(isGameRunning: boolean = false): { sessions: SystemMediaSession[]; nowPlaying: SystemMediaSession | null } {
+  const [sessions, setSessions] = useState<SystemMediaSession[]>([])
+  const [nowPlaying, setNowPlaying] = useState<SystemMediaSession | null>(null)
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const basePositionRef = useRef(0)
+  const lastSyncRef = useRef<number>(Date.now())
+  const isGameRunningRef = useRef(isGameRunning)
+  useEffect(() => { isGameRunningRef.current = isGameRunning }, [isGameRunning])
+  useMediaSessions(isGameRunning, setSessions)
 
   useEffect(() => {
     const picked = pickNowPlayingSession(sessions)

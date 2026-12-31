@@ -50,10 +50,16 @@
   background-size: contain;
   background-position: top;
   background-repeat: no-repeat;
-  will-change: mask-image, -webkit-mask-image;
 }
 
-/* Wipe transition is now handled by inline radial-gradient mask styles in App.tsx */
+.launcher-bg-outgoing {
+  animation: launcher-bg-fade ease-out forwards;
+}
+
+@keyframes launcher-bg-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 
 /* Custom background image */
 .launcher-bg.has-custom-bg {

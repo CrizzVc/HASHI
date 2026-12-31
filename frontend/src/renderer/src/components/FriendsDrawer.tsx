@@ -17,7 +17,6 @@ import {
   ExternalLink,
   MessageCircle,
   Gamepad2,
-  X,
   Copy,
   Check
 } from 'lucide-react'

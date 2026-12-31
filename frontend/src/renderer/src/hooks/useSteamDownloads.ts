@@ -43,7 +43,7 @@ export function useSteamDownloads(pollIntervalMs: number = 1000): {
       .then((result) => {
         if (!mountedRef.current) return
         const list = Array.isArray(result) ? result : []
-        setDownloads(list)
+        setDownloads(prev => !list.length && !prev.length ? prev : list)
 
         // Detect completions (skip on the very first poll to avoid false positives
         // for games that were already installed before the app opened)

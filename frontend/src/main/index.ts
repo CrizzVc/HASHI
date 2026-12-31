@@ -172,9 +172,6 @@ function killHungSteamUrlForwarders(prefixPath: string | undefined | null): numb
 // Permitir autoplay de video con sonido sin interacción del usuario (boot video)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
-// Desbloquear la tasa de refresco del monitor (120Hz, 144Hz, 165Hz, 240Hz, etc.)
-// eliminando el tope interno de 60 FPS de Chromium sin desactivar VSync (para no saturar la GPU)
-app.commandLine.appendSwitch('disable-frame-rate-limit')
 import { URL, pathToFileURL } from 'url'
 
 // ── Protocolo personalizado para servir archivos locales fuera del paquete de la app ──
