@@ -9,6 +9,16 @@ declare global {
       onMediaSessionsChanged: (callback: (sessions: any[]) => void) => () => void
     }
     api: {
+      linkEpic: () => Promise<EpicProfile>
+      epicAccount: () => Promise<EpicProfile | null>
+      unlinkEpic: () => Promise<null>
+      epicState: () => Promise<EpicState>
+      epicOptions: () => Promise<EpicOptions>
+      setEpicOptions: (options: EpicOptions) => Promise<EpicOptions>
+      syncEpic: (mode: 'startup' | 'manual' | 'file') => Promise<EpicSyncResult | null>
+      scanStore: (store: 'epic' | 'microsoft') => Promise<EpicEntry[]>
+      importMusic: () => Promise<{ id: string; name: string; url: string }[]>
+      removeMusic: (id: string) => Promise<void>
       getSystemInfo: () => Promise<{
         platform: string
         arch: string

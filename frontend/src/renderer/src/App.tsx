@@ -32,6 +32,10 @@ import {
 import { translations, Language, t as tInterp } from './translations'
 import { getBackendUrl } from './utils/backendUrl'
 
+import StoreSettings, { type StoreGame } from './components/StoreSettings'
+import { useGameMusic } from './hooks/useGameMusic'
+import { MusicSettings } from './components/GameMusic'
+import { useLaunchSplash } from './components/LaunchSplash'
 import MusicPlayer from './components/MusicPlayer'
 import NotificationContainer from './components/NotificationContainer'
 import DownloadCompleteNotification from './components/DownloadCompleteNotification'
@@ -109,7 +113,7 @@ const IS_LINUX =
 /* ────────────────────────────────────────────
    Types
    ──────────────────────────────────────────── */
-interface Game {
+interface Game extends EpicEntry {
   id: string
   name: string
   exePath: string
@@ -572,7 +576,7 @@ function App(): React.JSX.Element {
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null)
 
   // Settings modal state
-  const [settingsTab, setSettingsTab] = useState<'inicio' | 'personalizacion' | 'ayuda' | 'bootvideo'>('inicio')
+  const [settingsTab, setSettingsTab] = useState<'inicio' | 'personalizacion' | 'ayuda' | 'bootvideo' | 'stores' | 'music'>('inicio')
   const [settingsSubModal, setSettingsSubModal] = useState<'language' | 'steamUnlink' | 'port' | 'store' | null>(null)
   const settingsLastTriggerRef = useRef<HTMLButtonElement | null>(null)
   const prevSettingsSubModalRef = useRef<'language' | 'steamUnlink' | 'port' | 'store' | null>(null)
@@ -1781,6 +1785,16 @@ function App(): React.JSX.Element {
     load()
   }, [])
 
+  // Sincronizar una sola vez incluso con StrictMode. El escaneo se ejecuta en Main.
+  const startedEpic = useRef(false)
+  useEffect(() => {
+    if (startedEpic.current) return
+    startedEpic.current = true
+    window.api.syncEpic('startup').then(result => {
+      if (result && (result.report.imported || result.report.updated)) setGames(result.games as Game[])
+    }).catch(() => console.warn('[Epic] Startup sync unavailable'))
+  }, [])
+
   // ── Load background image ──
   useEffect(() => {
     const loadBg = async (): Promise<void> => {
@@ -2344,7 +2358,24 @@ function App(): React.JSX.Element {
     setPendingQuickApp(null)
   }, [pendingQuickApp, quickApps, saveQuickApps])
 
+  const { splash, launch, pending } = useLaunchSplash()
+  const importStoreGames = async (items: StoreGame[]): Promise<void> => {
+    const now = new Date().toISOString()
+    const entries = items.filter(item => !games.some(g =>
+      g.id === item.id || g.exePath.toLowerCase() === item.exePath.toLowerCase() ||
+      (item.executable && g.exePath.toLowerCase() === item.executable.toLowerCase())
+    )).map(item => ({
+      ...item, iconDataUrl: item.iconDataUrl || null, color: randomColor(),
+      lastPlayed: null, createdAt: now, playtimeMinutes: 0
+    }))
+    const updated = [...games, ...entries]
+    const result = await window.api.saveGames(updated)
+    if (!result.success) throw Error(result.error)
+    setGames(updated)
+  }
+
   const handleLaunchQuickApp = useCallback(async (app: QuickApp) => {
+    if (pending.current) return
     const now = new Date().toISOString()
 
     // Programas: se abren directo, sin crear una entrada en "games", así que
@@ -2396,12 +2427,12 @@ function App(): React.JSX.Element {
     playEnterGame()
 
     try {
-      await window.api.launchGame(quickGameId, app.exePath)
+      await launch(newGame, () => window.api.launchGame(quickGameId, app.exePath))
     } catch (err) {
       console.error('Error launching quick app:', err)
       setRunningGameId(null)
     }
-  }, [quickApps, saveQuickApps])
+  }, [quickApps, saveQuickApps, launch, pending])
 
   // ── Edit game ──
   const handleEditGame = useCallback(() => {
@@ -2513,7 +2544,7 @@ function App(): React.JSX.Element {
       launchTarget = selectedGame ?? (selectedSteamGame ? resolveSteamTarget(selectedSteamGame.appid) : null)
     }
 
-    if (!launchTarget) return
+    if (!launchTarget || pending.current || (launchTarget.source === 'epic' && launchTarget.isInstalled === false)) return
 
     playEnterGame()
 
@@ -2569,13 +2600,17 @@ function App(): React.JSX.Element {
       setRunningGameId(launchTarget.id)
     }
     try {
-      await window.api.launchGame(launchTarget.id, launchTarget.exePath, launchTarget.launchMethod)
+      const target = launchTarget
+      const run = (): ReturnType<typeof window.api.launchGame> =>
+        window.api.launchGame(target.id, target.exePath, target.launchMethod)
+      if (isInstall) await run()
+      else await launch(target, run)
     } catch (err) {
       console.error('Error launching game:', err)
       setRunningGameId(null)
       setDownloadingGameId(null)
     }
-  }, [selectedGame, selectedSteamGame, steamLibrary, steamLibraryArtUrl, games, detailGame, libraryView, librarySource])
+  }, [selectedGame, selectedSteamGame, steamLibrary, steamLibraryArtUrl, games, detailGame, libraryView, librarySource, launch, pending])
 
   // ── Open specs modal ──
   const handleOpenSpecs = useCallback(async () => {
@@ -3109,6 +3144,10 @@ function App(): React.JSX.Element {
   // ── Keyboard Navigation (con sonidos UI) ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
+      if (pending.current) {
+        e.preventDefault()
+        return
+      }
       if (contextMenu.visible && (e.key === 'ContextMenu' || e.key === 'Escape')) {
         e.preventDefault()
         setContextMenu((prev) => ({ ...prev, visible: false }))
@@ -3315,8 +3354,19 @@ function App(): React.JSX.Element {
         }
         // ── Ajustes: navegación estilo Switch con flechas/mando ──
         if (modal === 'settings') {
-          const targetEl = e.target as HTMLElement | null
-          if (targetEl instanceof HTMLSelectElement) return
+          const targetEl = e.target instanceof HTMLElement ? e.target : document.activeElement as HTMLElement | null
+          if (settingsTab === 'music' && targetEl instanceof HTMLSelectElement && !e.isTrusted) {
+            if (e.key === 'Enter') {
+              document.querySelector<HTMLButtonElement>('.hashi-options select ~ button, .hashi-options select ~ .hashi-row button')?.focus()
+              return
+            }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+              const n = targetEl.options.length
+              targetEl.selectedIndex = (targetEl.selectedIndex + (e.key === 'ArrowLeft' ? -1 : 1) + n) % n
+              targetEl.dispatchEvent(new Event('change', { bubbles: true }))
+              return
+            }
+          } else if (targetEl instanceof HTMLSelectElement) return
           const isTextInput = targetEl instanceof HTMLInputElement || targetEl instanceof HTMLTextAreaElement
           const inContent = !!targetEl?.closest('.switch-settings-content')
 
@@ -3425,7 +3475,7 @@ function App(): React.JSX.Element {
           const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
           if (step !== 0) {
             if (inContent) {
-              if (isTextInput) return
+              if (isTextInput && e.isTrusted) return
               const focusables = Array.from(
                 document.querySelectorAll<HTMLElement>(
                   '.switch-settings-content button:not(:disabled), .switch-settings-content select, .switch-settings-content input'
@@ -3442,7 +3492,7 @@ function App(): React.JSX.Element {
               return
             }
 
-            const settingsTabs = ['inicio', 'personalizacion', 'ayuda', 'bootvideo'] as const
+            const settingsTabs = ['inicio', 'personalizacion', 'ayuda', 'bootvideo', 'stores', 'music'] as const
             e.preventDefault()
             const currentIndex = Math.max(0, settingsTabs.indexOf(settingsTab))
             const nextIndex = (currentIndex + step + settingsTabs.length) % settingsTabs.length
@@ -3921,7 +3971,7 @@ function App(): React.JSX.Element {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [libraryView, games, librarySelectedGame, selectedGameId, sidebarOpen, sidebarIndex, modal, showHelperModal, pendingQuickApp, showDownloadsModal, nativeView, activeEmbeddedView, activeExtension, visibleGames, handleLaunchGame, openLibraryView, openAddGameModal, handleOpenSpecs, openExtension, sidebarExtensions, isWallpaperMode, wallpaperImages.length, handleChooseWallpaperAsHome, detailGameId, detailFocus, detailScreenshots.length, detailGame, detailAchievements.length, achievementsView, librarySource, currentLibraryItems, selectedSteamAppId, steamLibrary, contextMenu.visible, downloadContextMenu.visible, selectedFriend, sortedSteamFriends, isHomeFocused, isHomeCardFocused, enterHomeIdle, quickAppFocusIndex, quickAppSlots, homeCardMode, bottomCardIndex, stores, currentStoreIndex, handleOpenStore, handleLaunchQuickApp, handleAddQuickApp, multimediaFocus, continueWatchingIndex, heroSlides.length, multimediaCards.length, openEditGameModal, resetSgdbState, bootVideoPreview, settingsTab, settingsSubModal, friendsDrawerOpen])
+  }, [libraryView, games, librarySelectedGame, selectedGameId, sidebarOpen, sidebarIndex, modal, showHelperModal, pendingQuickApp, showDownloadsModal, nativeView, activeEmbeddedView, activeExtension, visibleGames, handleLaunchGame, openLibraryView, openAddGameModal, handleOpenSpecs, openExtension, sidebarExtensions, isWallpaperMode, wallpaperImages.length, handleChooseWallpaperAsHome, detailGameId, detailFocus, detailScreenshots.length, detailGame, detailAchievements.length, achievementsView, librarySource, currentLibraryItems, selectedSteamAppId, steamLibrary, contextMenu.visible, downloadContextMenu.visible, selectedFriend, sortedSteamFriends, isHomeFocused, isHomeCardFocused, enterHomeIdle, quickAppFocusIndex, quickAppSlots, homeCardMode, bottomCardIndex, stores, currentStoreIndex, handleOpenStore, handleLaunchQuickApp, handleAddQuickApp, multimediaFocus, continueWatchingIndex, heroSlides.length, multimediaCards.length, openEditGameModal, resetSgdbState, bootVideoPreview, settingsTab, settingsSubModal, friendsDrawerOpen, pending])
 
   // ── Detail view handlers (con sonidos) ──
   const handleCloseDetail = useCallback(() => {
@@ -4107,6 +4157,23 @@ function App(): React.JSX.Element {
     }
     : { background: 'var(--gbl-bg-primary)' }
 
+  const musicTarget = modal || sidebarOpen || nativeView || activeEmbeddedView || activeExtension ||
+    runningGameId || isGameRunning || showBootPlayer || showIdleMode || friendsDrawerOpen ||
+    isWallpaperMode || bootVideoPreview || showDownloadsModal
+    ? null
+    : detailGame?.id ?? (libraryView
+      ? librarySource === 'steam'
+        ? selectedSteamGame ? 'steam-' + selectedSteamGame.appid : null
+        : librarySelectedGame?.id ?? null
+      : homeCardMode === 'main' ? selectedGame?.id ?? 'home' : null)
+  const [music, updateMusic] = useGameMusic(musicTarget)
+  const musicGames = useMemo(() => {
+    if (modal !== 'settings' || settingsTab !== 'music') return []
+    const names = new Map(games.map(g => [g.id, g.name]))
+    for (const g of steamLibrary) names.set('steam-' + g.appid, g.name)
+    return Array.from(names, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
+  }, [games, steamLibrary, modal, settingsTab])
+
   // ── Background style (con crossfade sin destello negro) ──
   const wallpaperBg = isWallpaperMode && selectedWallpaper
     ? (wallpaperPreviewCacheRef.current.get(selectedWallpaper.path) || wallpaperBgHiRes || selectedWallpaper.dataUrl)
@@ -4291,6 +4358,7 @@ function App(): React.JSX.Element {
         </div>
       </div>
 
+      {splash}
       <div className="launcher-bg-wrapper">
         <div key="bg-curr" className="launcher-bg" style={background.current} />
         {background.previous && (
@@ -5365,9 +5433,10 @@ function App(): React.JSX.Element {
                 return (
                   <button
                     className={`btn-play btn-play-detail detail-focusable${detailFocus === 'play' ? ' detail-focused' : ''} ${isRunning ? 'running' : ''} ${isDownloading ? 'downloading' : ''}`}
+                    disabled={detailGame.source === 'epic' && detailGame.isInstalled === false}
                     onClick={() => handleLaunchGame(detailGame.id)}
                   >
-                    {isRunning ? (
+                    {detailGame.source === 'epic' && detailGame.isInstalled === false ? t.epic.notInstalled : isRunning ? (
                       <>
                         <PlayIcon size={20} />
                         {t.running}
@@ -6323,7 +6392,7 @@ function App(): React.JSX.Element {
                           ) : (
                             <span className="library-item-name">{game.name}</span>
                           )}
-                          <span className="library-item-playtime">{formatPlaytime(game.playtimeMinutes)} {t.minutesPlayed}</span>
+                          <span className="library-item-playtime">{game.source === 'epic' && ('Epic · ' + (game.isInstalled === false ? t.epic.notInstalled + ' · ' : ''))}{formatPlaytime(game.playtimeMinutes)} {t.minutesPlayed}</span>
                         </div>
                         <div className="library-item-actions">
                           <button className="library-action-btn" onClick={(e) => { e.stopPropagation(); openEditGameModal(game.id) }}>
@@ -6397,11 +6466,20 @@ function App(): React.JSX.Element {
                 >
                   <span>{t.tabBootVideo}</span>
                 </button>
+                {(['stores', 'music'] as const).map(tab => (
+                  <button key={tab} type="button" data-settings-nav={tab}
+                    className={'switch-settings-nav-item' + (settingsTab === tab ? ' active' : '')}
+                    onClick={() => setSettingsTab(tab)}>
+                    <span>{tab === 'music' ? language === 'es' ? 'Música' : 'Music' : language === 'es' ? 'Plataformas' : 'Platforms'}</span>
+                  </button>
+                ))}
               </nav>
             </aside>
 
             {/* Right Content Area */}
             <main className="switch-settings-content">
+              {settingsTab === 'stores' && <StoreSettings es={language === 'es'} games={games} add={importStoreGames} applyEpic={items => setGames(items as Game[])} />}
+              {settingsTab === 'music' && <MusicSettings es={language === 'es'} games={musicGames} music={music} update={updateMusic} />}
               {settingsTab === 'inicio' && (
                 <div className="switch-settings-panel">
                   {/* Top program info block */}

@@ -1,3 +1,5 @@
+import { registerEpic, epicUnavailable } from './epicSync'
+import { epicPath, microsoftPath, epicInventory, scanMicrosoft } from './storeGames'
 import { app, shell, BrowserWindow, ipcMain, dialog, nativeImage, Tray, Menu, protocol, net, screen } from 'electron'
 import { join, dirname, extname, basename, normalize } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -1623,6 +1625,45 @@ app.whenReady().then(() => {
     return join(app.getPath('userData'), 'games.json')
   }
 
+  registerEpic(() => mainWindowRef, getGamesPath(), is.dev && process.env.ELECTRON_RENDERER_URL
+    ? process.env.ELECTRON_RENDERER_URL : pathToFileURL(join(__dirname, '../renderer/index.html')).href)
+  ipcMain.handle('stores:scan', (_, store: string) => {
+    if (store === 'epic') return epicInventory().then(result => result.games.map(game => ({
+      ...game, source: 'epic', platformId: 'Epic'
+    })))
+    if (store === 'microsoft') return scanMicrosoft()
+    throw Error('Unknown store')
+  })
+
+  const musicDir = join(app.getPath('userData'), 'focus-music')
+  const formats = ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'opus']
+  ipcMain.handle('music:import', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openFile', 'multiSelections'], filters: [{ name: 'Audio', extensions: formats }]
+    })
+    if (result.canceled) return []
+    await fs.promises.mkdir(musicDir, { recursive: true })
+    const tracks: { id: string; name: string; url: string }[] = []
+    try {
+      for (const file of result.filePaths) {
+        const ext = extname(file)
+        if (!formats.includes(ext.slice(1).toLowerCase())) continue
+        const id = crypto.randomUUID() + ext.toLowerCase()
+        const dest = join(musicDir, id)
+        await fs.promises.copyFile(file, dest, fs.constants.COPYFILE_EXCL)
+        tracks.push({ id, name: basename(file, ext), url: toMediaUrl(dest) })
+      }
+      return tracks
+    } catch (err) {
+      await Promise.allSettled(tracks.map(track => fs.promises.unlink(join(musicDir, track.id))))
+      throw err
+    }
+  })
+  ipcMain.handle('music:remove', async (_, id: string) => {
+    if (!/^[a-f0-9-]{36}\.[a-z0-9]+$/.test(id) || !formats.includes(extname(id).slice(1))) throw Error('Invalid track')
+    await fs.promises.rm(join(musicDir, id), { force: true })
+  })
+
   ipcMain.handle('get-games', async () => {
     const gamesPath = getGamesPath()
     if (fs.existsSync(gamesPath)) {
@@ -2179,6 +2220,28 @@ app.whenReady().then(() => {
       const isTrackedExe = hasExecutable && fileExists && !isShortcut && !isSteamProtocol
 
       const startTime = Date.now()
+
+      if ((gameId.startsWith('epic-') || epicPath.test(exePath)) && epicUnavailable(getGamesPath(), gameId)) {
+        sendLaunchError(win, gameId, 'unknown', 'Epic Games · Not installed')
+        win?.webContents.send('game-exited', { gameId, durationMinutes: 0 })
+        return { success: false, error: 'EPIC_NOT_INSTALLED', tracked: false, startTime }
+      }
+      if (IS_WIN && (epicPath.test(exePath) || microsoftPath.test(exePath))) {
+        if (epicPath.test(exePath)) {
+          await shell.openExternal(exePath)
+        } else {
+          const child = spawn('explorer.exe', [exePath], { detached: true, stdio: 'ignore' })
+          await new Promise<void>((resolve, reject) => {
+            child.once('error', reject)
+            child.once('spawn', resolve)
+          })
+          child.unref()
+        }
+        // El cliente externo administra la sesión. No simular duración ni forzar el foco.
+        win?.minimize()
+        win?.webContents.send('game-exited', { gameId, durationMinutes: 0 })
+        return { success: true, tracked: false, startTime }
+      }
 
       if (isTrackedExe) {
         // Linux: un .exe necesita Proton o Wine. Se comprueba ANTES de ocultar el

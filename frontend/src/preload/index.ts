@@ -3,6 +3,16 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for renderer
 const api = {
+  linkEpic: () => ipcRenderer.invoke('epic:login'),
+  epicAccount: () => ipcRenderer.invoke('epic:get-account-status'),
+  unlinkEpic: () => ipcRenderer.invoke('epic:logout'),
+  epicState: () => ipcRenderer.invoke('epic:get-sync-status'),
+  epicOptions: () => ipcRenderer.invoke('epic:get-library-settings'),
+  setEpicOptions: (options: EpicOptions) => ipcRenderer.invoke('epic:update-library-settings', options),
+  syncEpic: (mode: 'startup' | 'manual' | 'file') => ipcRenderer.invoke('epic:sync-library', mode),
+  scanStore: (store: string) => ipcRenderer.invoke('stores:scan', store),
+  importMusic: () => ipcRenderer.invoke('music:import'),
+  removeMusic: (id: string) => ipcRenderer.invoke('music:remove', id),
   getSystemInfo: () => ipcRenderer.invoke('get-system-info'),
   launchGame: (gameId: string, exePath: string, launchMethod?: 'proton' | 'wine' | null) => ipcRenderer.invoke('launch-game', gameId, exePath, launchMethod ?? null),
   getInstalledApps: () => ipcRenderer.invoke('get-installed-apps'),
