@@ -63,14 +63,21 @@ export function registerEpic(
     '.eas-profiles',
     createHash('sha256').update(root).digest('hex')
   )
+  const client = process.env.HASHI_EPIC_CLIENT_ID?.trim()
+  const secret = process.env.HASHI_EPIC_CLIENT_SECRET?.trim()
+  const deployment = process.env.HASHI_EPIC_DEPLOYMENT_ID?.trim()
+  // Evita que los juegos y otros procesos iniciados después hereden el secreto.
+  delete process.env.HASHI_EPIC_CLIENT_SECRET
+  const missingConfig = [
+    ...(!client ? ['Client ID'] : []),
+    ...(!secret ? ['Client Secret'] : []),
+    ...(!deployment ? ['Deployment ID'] : [])
+  ]
   const account = new EpicAccount(
     join(folder, 'session.bin'),
     safeStorage,
     {
-      client: process.env.HASHI_EPIC_CLIENT_ID,
-      secret: process.env.HASHI_EPIC_CLIENT_SECRET,
-      deployment: process.env.HASHI_EPIC_DEPLOYMENT_ID,
-      redirect
+      client, secret, deployment, redirect
     },
     authorizeEpic
   )
@@ -94,7 +101,7 @@ export function registerEpic(
     } catch {
       /* primer inicio */
     }
-    return { options: options(), report, syncing }
+    return { options: options(), report, syncing, missingConfig }
   }
   async function sync(mode: unknown): Promise<EpicSyncResult | null> {
     if (syncing) throw Error('EPIC_PENDING')

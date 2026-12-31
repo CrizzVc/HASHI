@@ -72,6 +72,7 @@ export default function EpicSettings({
     }
   }
 
+  const missing = state?.missingConfig ?? []
   const report = state?.report
   return (
     <>
@@ -81,10 +82,16 @@ export default function EpicSettings({
           Epic Games ·{' '}
           {profile ? profile.name + ' · ' + (profile.warning ? t.offline : t.online) : t.unlinked}
         </strong>
-        <button disabled={!!busy || locked} onClick={() => run('account')}>
+        <button disabled={!!busy || locked || (!disconnect && missing.length > 0)} onClick={() => run('account')}>
           {disconnect ? t.unlink : t.link}
         </button>
       </div>
+      {missing.length > 0 && (
+        <div role="status">
+          <strong>{t.EPIC_CONFIG} {missing.join(', ')}.</strong>
+          <p>{t.configHelp} <code>npm.cmd run dev:epic</code></p>
+        </div>
+      )}
       <p>{t.info}</p>
       {state && (
         <>

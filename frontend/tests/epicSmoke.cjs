@@ -91,7 +91,7 @@ async function verifyIpc() {
   const preload = join(tmp, 'fixture.cjs')
   fs.writeFileSync(
     preload,
-    "const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('epic',{status:()=>ipcRenderer.invoke('epic:get-account-status'),options:()=>ipcRenderer.invoke('epic:get-library-settings'),save:v=>ipcRenderer.invoke('epic:update-library-settings',v),sync:m=>ipcRenderer.invoke('epic:sync-library',m)})"
+    "const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('epic',{state:()=>ipcRenderer.invoke('epic:get-sync-status'),status:()=>ipcRenderer.invoke('epic:get-account-status'),options:()=>ipcRenderer.invoke('epic:get-library-settings'),save:v=>ipcRenderer.invoke('epic:update-library-settings',v),sync:m=>ipcRenderer.invoke('epic:sync-library',m)})"
   )
   const win = new BrowserWindow({ show: false, webPreferences: { preload, sandbox: true } })
   const games = join(tmp, 'games.json')
@@ -100,9 +100,16 @@ async function verifyIpc() {
     { id: 'xbox-a', exePath: 'example' }
   ]
   write(games, others)
+  process.env.HASHI_EPIC_CLIENT_ID = 'demo'
+  process.env.HASHI_EPIC_CLIENT_SECRET = 'test-only'
+  delete process.env.HASHI_EPIC_DEPLOYMENT_ID
   registerEpic(() => win, games, html)
   await win.loadURL(html)
   const run = (expr) => win.webContents.executeJavaScript(expr)
+  const state = await run('epic.state()')
+  assert.deepEqual(state.missingConfig, ['Deployment ID'])
+  assert.equal(JSON.stringify(state).includes('test-only'), false)
+  assert.equal(process.env.HASHI_EPIC_CLIENT_SECRET, undefined)
   assert.equal(await run('epic.status()'), null)
   assert.equal(await run("epic.sync('startup')"), null)
   await assert.rejects(run('epic.save({invalid:true})'), /EPIC_SETTINGS/)

@@ -42,6 +42,7 @@ interface EpicEntry {
 }
 type EpicProfile = { id: string; name: string; warning?: string }
 interface EpicState {
+  missingConfig: string[]
   options: EpicOptions
   report: EpicReport | null
   syncing: boolean

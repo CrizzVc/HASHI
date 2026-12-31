@@ -69,8 +69,8 @@ export async function epicInventory(
   let files: string[] = []
   try {
     files = await fs.readdir(directory)
-  } catch {
-    warnings.add('EPIC_MANIFEST')
+  } catch (err) {
+    warnings.add((err as NodeJS.ErrnoException).code === 'ENOENT' ? 'EPIC_NO_LOCAL' : 'EPIC_MANIFEST')
   }
   for (const file of files.filter((name) => /\.item$/i.test(name))) {
     try {

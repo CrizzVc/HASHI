@@ -14,7 +14,9 @@ HASHI verifica el perfil y cifra la sesión con safeStorage en el proceso princi
 
 Para desarrollo local, configura una aplicación propia de [Epic Account Services](https://dev.epicgames.com/docs/epic-online-services/accounts-and-social/eos-epic-account-services/getting-started) con permiso de perfil básico y la URL de retorno exacta `http://127.0.0.1:47836/epic`. La integración necesita que el cliente admita ese retorno local.
 
-Antes de abrir Electron, define en el entorno del proceso principal las variables `HASHI_EPIC_CLIENT_ID`, `HASHI_EPIC_CLIENT_SECRET` y `HASHI_EPIC_DEPLOYMENT_ID`. Reinicia HASHI y elige **Vincular cuenta**. Completa la autorización en el navegador en tres minutos. No incluyas secretos en Git, en el renderer ni en el instalador. Para distribuir un cliente confidencial, lleva el intercambio del código a un servidor propio.
+En Windows, cierra HASHI y ejecuta `npm.cmd run dev:epic` desde `frontend`. Introduce Client ID, Deployment ID y Client Secret del cliente de HASHI. El comando oculta el secreto al escribirlo y solo lo utiliza durante esa ejecución. No introduzcas la contraseña de tu cuenta de Epic.
+
+También puedes definir en el entorno del proceso principal las variables `HASHI_EPIC_CLIENT_ID`, `HASHI_EPIC_CLIENT_SECRET` y `HASHI_EPIC_DEPLOYMENT_ID`. Reinicia HASHI y elige **Vincular cuenta**. Completa la autorización en el navegador en tres minutos. No incluyas secretos en Git, en el renderer ni en el instalador. Para distribuir un cliente confidencial, lleva el intercambio del código a un servidor propio.
 
 ## Música y apertura
 
